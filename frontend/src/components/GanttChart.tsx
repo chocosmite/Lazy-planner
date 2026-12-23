@@ -169,18 +169,6 @@ export function GanttChart({
 
   const selectedItem = selectedId ? itemById.get(selectedId) : undefined;
 
-  // Rest: the stretch after each of your tasks that the gap setting keeps free before your next one.
-  const rests = useMemo(() => {
-    const own = items.filter((i) => i.who === "self");
-    const list: { key: string; start: number; end: number }[] = [];
-    for (let i = 0; i < own.length - 1; i += 1) {
-      const room = own[i + 1].start - own[i].end;
-      const length = Math.min(breakMinutes, room);
-      if (length > 0) list.push({ key: own[i].task.id, start: own[i].end, end: own[i].end + length });
-    }
-    return list;
-  }, [items, breakMinutes]);
-
   const totals = useMemo(() => {
     let own = 0;
     let hired = 0;
@@ -299,16 +287,6 @@ export function GanttChart({
                           {lane.who === "self" ? `${lane.items.length} tasks` : `hired · ${lane.items.length} · ${Math.round(minutes / 6) / 10}h`}
                         </span>
                       </RowLabel>
-                      {lane.who === "self"
-                        ? rests.map((rest) => (
-                            <div
-                              key={rest.key}
-                              className="pointer-events-none absolute z-0 rounded-sm bg-emerald-400/70"
-                              style={{ left: LABEL_W + rest.start * ppm, top: (ROW_H - BAR_H) / 2, width: Math.max(2, (rest.end - rest.start) * ppm), height: BAR_H }}
-                              title={`Rest · ${rest.end - rest.start} min`}
-                            />
-                          ))
-                        : null}
                       {lane.items.map((item) => (
                         <Bar
                           key={item.task.id}

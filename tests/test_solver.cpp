@@ -1211,6 +1211,28 @@ void test_dense_week_objectives_hiring_alns() {
               << gap.scheduled_tasks.size() << " scheduled)\n";
 }
 
+void test_gaps_spread_across_work_window() {
+    // Window 0-300 holds two 60-min tasks; the last window (from 400) holds one. The first window's tasks are spread so
+    // they fill it (gap grows, order kept); the last window is untouched so the finish time does not change.
+    ProblemInput in;
+    in.busy_events = {BusyEvent{"b", "", "", 300, 400}};
+    Task c = make_task("c", 30, 1, true);
+    c.earliest_start = 400;
+    in.tasks = {make_task("a", 60, 5, true), make_task("b", 60, 5, true), c};
+    SolverOutput out = Solver::solve(in);
+    ASSERT_TRUE(out.validator_passed);
+    ASSERT_EQ(out.scheduled_tasks.size(), 3u);
+    int a_start = -1, b_end = -1, c_start = -1;
+    for (const auto& t : out.scheduled_tasks) {
+        if (t.id == "a") a_start = t.start;
+        if (t.id == "b") b_end = t.end;
+        if (t.id == "c") c_start = t.start;
+    }
+    ASSERT_EQ(a_start, 0);
+    ASSERT_EQ(b_end, 300);
+    ASSERT_EQ(c_start, 400);
+}
+
 void test_best_effort_plan_when_infeasible() {
     // Two mandatory 90-minute tasks and 100 free minutes: no schedule has both, so a best-effort plan is built.
     ProblemInput in;
@@ -1309,6 +1331,7 @@ int main() {
     run_test("ALNS improves a short B&B incumbent", test_alns_improves_incumbent);
     run_test("Hiring search matches brute force (small)", test_hiring_search_vs_bruteforce_small);
     run_test("Dense week: objectives, hiring, custom gap, ALNS vs B&B", test_dense_week_objectives_hiring_alns);
+    run_test("Gaps spread to fill each work window", test_gaps_spread_across_work_window);
     run_test("Infeasible mandatory: best-effort plan with a warning", test_best_effort_plan_when_infeasible);
 
     std::cout << "\nSummary: " << (tests_run - tests_failed) << "/" << tests_run << " tests passed.\n";

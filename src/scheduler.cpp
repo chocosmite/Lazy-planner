@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <sstream>
 
 namespace lazy_planner {
@@ -21,6 +22,85 @@ int effective_es(const Task& t) {
 
 int effective_dl(const Task& t) {
     return std::min(HORIZON_MINUTES, t.deadline.value_or(HORIZON_MINUTES));
+}
+
+// Spreads the user's own tasks across each usable work window (the free stretch between busy events) so the gaps
+// grow and the tasks fill the window instead of bunching at its start. Only gaps grow: order, minimum gap,
+// deadlines, busy events and dependents' start times are all respected, so the plan stays valid. The final window
+// that holds own tasks is left alone, so the finish time (and every objective term) is unchanged.
+void spread_in_windows(SolverOutput& out, const ProblemInput& input) {
+    const int gap = effective_break(input);
+    std::vector<std::pair<int, int>> busy;
+    for (const auto& b : input.busy_events) busy.emplace_back(std::max(0, b.start), std::min(HORIZON_MINUTES, b.end));
+    std::sort(busy.begin(), busy.end());
+
+    auto window_of = [&](int start, int end) {
+        int ws = 0, we = HORIZON_MINUTES;
+        for (const auto& b : busy) {
+            if (b.second <= start) ws = std::max(ws, b.second);
+            else if (b.first >= end) { we = std::min(we, b.first); }
+        }
+        return std::make_pair(ws, we);
+    };
+
+    std::map<std::string, const Task*> task_by_id;
+    for (const auto& t : input.tasks) task_by_id[t.id] = &t;
+
+    std::vector<int> own;
+    for (size_t i = 0; i < out.scheduled_tasks.size(); ++i)
+        if (out.scheduled_tasks[i].worker == Worker::Self) own.push_back(static_cast<int>(i));
+    if (own.size() < 2) return;
+
+    std::map<int, std::vector<int>> groups;  // window end -> own tasks (already in start order)
+    std::map<int, int> window_start;
+    for (int idx : own) {
+        const auto& st = out.scheduled_tasks[idx];
+        auto w = window_of(st.start, st.end);
+        groups[w.second].push_back(idx);
+        window_start[w.second] = w.first;
+    }
+    const int last_window = groups.rbegin()->first;
+
+    for (auto& [wend, members] : groups) {
+        if (wend == last_window || members.size() < 2) continue;
+        const int n = static_cast<int>(members.size());
+        std::vector<int> max_start(n);
+        for (int k = n - 1; k >= 0; --k) {
+            const auto& st = out.scheduled_tasks[members[k]];
+            const int d = st.end - st.start;
+            int bound = (k == n - 1) ? wend - d : max_start[k + 1] - gap - d;
+            auto it = task_by_id.find(st.id);
+            if (it != task_by_id.end()) bound = std::min(bound, effective_dl(*it->second) - d);
+            for (const auto& other : out.scheduled_tasks) {
+                auto ot = task_by_id.find(other.id);
+                if (ot == task_by_id.end()) continue;
+                const auto& deps = ot->second->dependencies;
+                if (std::find(deps.begin(), deps.end(), st.id) != deps.end()) bound = std::min(bound, other.start - d);
+            }
+            max_start[k] = std::max(bound, st.start);
+        }
+        int total = 0;
+        for (int idx : members) total += out.scheduled_tasks[idx].end - out.scheduled_tasks[idx].start;
+        const int first_start = std::max(window_start[wend], out.scheduled_tasks[members[0]].start);
+        const int span = wend - first_start - total;
+        const int step = span > 0 ? span / (n - 1) : 0;
+        int cursor = first_start, prev_end = 0;
+        for (int k = 0; k < n; ++k) {
+            auto& st = out.scheduled_tasks[members[k]];
+            const int d = st.end - st.start;
+            int target = std::min(cursor, max_start[k]);
+            target = std::max({target, st.start, k == 0 ? 0 : prev_end + gap});
+            target = std::min(target, max_start[k]);
+            st.start = target;
+            st.end = target + d;
+            prev_end = st.end;
+            cursor = st.end + std::max(gap, step);
+        }
+    }
+    std::sort(out.scheduled_tasks.begin(), out.scheduled_tasks.end(), [](const ScheduledTask& a, const ScheduledTask& b) {
+        if (a.start != b.start) return a.start < b.start;
+        return a.id < b.id;
+    });
 }
 
 bool can_ever_fit_horizon(const Task& t, std::string& reason_out) {
@@ -213,6 +293,7 @@ SolverOutput Solver::solve(const ProblemInput& original) {
         if (a.start != b.start) return a.start < b.start;
         return a.id < b.id;
     });
+    spread_in_windows(out, input);
 
     // Hired work is parallel but each individual does one task at a time: give every hired task to the lowest-numbered
     // individual of its type who is free at its start. Sweeping by start time uses the fewest individuals possible

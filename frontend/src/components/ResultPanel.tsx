@@ -97,15 +97,6 @@ export function VerdictStrip({ result }: { result: PlanResult }) {
                 </dd>
               </div>
             ) : null}
-            {result.break_minutes !== undefined ? (
-              <div>
-                <dt className="text-xs opacity-80">Rest kept between your tasks</dt>
-                <dd className="flex items-center gap-1.5 text-base font-semibold">
-                  <span aria-hidden className="inline-block h-3 w-6 rounded-sm bg-emerald-500" />
-                  {result.break_minutes} min
-                </dd>
-              </div>
-            ) : null}
             {hired ? (
               <div>
                 <dt className="text-xs opacity-80">Hiring cost</dt>
