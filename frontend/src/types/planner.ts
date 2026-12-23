@@ -38,6 +38,8 @@ export interface SolverRequest {
   cost_weight?: number;
   time_weight?: number;
   hire_rates?: { human?: number; bot?: number };
+  /** Most hired humans / bots working at once; missing or null = no limit, 0 = none. */
+  hire_limits?: { human?: number | null; bot?: number | null };
   /** Optional: 0 disables priority-based mandatory promotion. */
   mandatory_priority_threshold?: number;
   /** Optional, parsed by the solver but not enforced by the current greedy build. */

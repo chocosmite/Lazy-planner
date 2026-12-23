@@ -152,6 +152,9 @@ SolverOutput Solver::solve(const ProblemInput& original) {
                 Worker w = cheapest_hire(input, t);
                 st.hire_worker = w == Worker::Human ? 1 : w == Worker::Bot ? 2 : 0;
                 st.hire_cost = hire_rate(input, w) * t.duration_minutes / 60.0;
+                Worker o = other_hire(input, t);
+                st.alt_worker = o == Worker::Human ? 1 : o == Worker::Bot ? 2 : 0;
+                st.alt_cost = hire_rate(input, o) * t.duration_minutes / 60.0;
             }
             for (int p : deps.preds[i]) st.preds.push_back(search_index[p]);  // preds are placeable: dependants of impossible tasks are impossible
             stasks.push_back(std::move(st));
@@ -162,6 +165,8 @@ SolverOutput Solver::solve(const ProblemInput& original) {
         sopt.hire_enabled = hire_enabled;
         sopt.cost_weight = input.cost_weight;
         sopt.time_weight = input.time_weight;
+        sopt.max_workers[1] = input.max_humans;
+        sopt.max_workers[2] = input.max_bots;
         // With ALNS enabled, Branch & Bound keeps 60% of the budget; ALNS spends the rest only if the proof did not finish.
         sopt.time_limit_ms = input.use_alns ? std::max(1, budget_ms * 6 / 10) : budget_ms;
 

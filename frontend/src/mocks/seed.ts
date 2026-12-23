@@ -1,4 +1,4 @@
-import type { BusyEvent, PlanningMode, Task } from "../types/task";
+import type { BusyEvent, HireWorker, PlanningMode, Task } from "../types/task";
 
 /**
  * Default data: the "dense" scenario used by the solver's stress test
@@ -14,6 +14,8 @@ import type { BusyEvent, PlanningMode, Task } from "../types/task";
 
 export const SEED_WEEK_START = "2026-12-07";
 export const SEED_MODE: PlanningMode = "tryhard";
+
+export const HIRE_PATTERNS: HireWorker[][] = [[], ["human"], ["bot"], ["human", "bot"]];
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Varied durations per day (minutes). Each day sums to 780, leaving ~30 blank minutes after 6 breaks of 5. */
@@ -54,8 +56,9 @@ export function seedTasks(): Task[] {
         earliest_start: at(day, 8),
         deadline: at(day, 22),
         dependencies,
-        // A bot can do every other task; every seventh task also allows a human. Only used when the objective isn't "Best score".
-        hire: id % 7 === 3 ? ["human", "bot"] : id % 2 === 0 ? ["bot"] : [],
+        // Hiring rules cycle through all four cases: nobody (you only), human only, bot only, or either.
+        // Only used when the objective isn't "Best score".
+        hire: HIRE_PATTERNS[id % 4],
       });
       id += 1;
     });

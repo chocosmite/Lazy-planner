@@ -110,6 +110,9 @@ export interface PlanSettings {
   timeWeight: number | null;
   humanRate: number;
   botRate: number;
+  /** Most hired humans / bots working at once; null or missing = no limit. */
+  maxHumans?: number | null;
+  maxBots?: number | null;
 }
 
 export function buildSolverRequest(
@@ -128,6 +131,9 @@ export function buildSolverRequest(
     ...(costWeight !== null ? { cost_weight: costWeight } : {}),
     ...(timeWeight !== null ? { time_weight: timeWeight } : {}),
     hire_rates: { human: humanRate, bot: botRate },
+    ...(settings.maxHumans != null || settings.maxBots != null
+      ? { hire_limits: { human: settings.maxHumans ?? null, bot: settings.maxBots ?? null } }
+      : {}),
     busy_events: busyEvents.map((b) => ({ id: b.id, title: b.title, start: b.start, end: b.end })),
     tasks: tasks.map((t) => ({
       id: t.id,

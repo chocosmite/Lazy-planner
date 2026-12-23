@@ -17,6 +17,8 @@ function summary(save: SavedSet): string {
     `${d.breakMinutes} min gap`,
     OBJECTIVE_LABELS[d.objective],
     hireable > 0 ? `${hireable} hireable` : null,
+    d.maxHumans != null ? `max ${d.maxHumans} human${d.maxHumans === 1 ? "" : "s"}` : null,
+    d.maxBots != null ? `max ${d.maxBots} bot${d.maxBots === 1 ? "" : "s"}` : null,
   ]
     .filter(Boolean)
     .join(" · ");

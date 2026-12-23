@@ -1,6 +1,6 @@
 import { DEFAULT_HIRE_RATES, MODE_BREAK_MINUTES, type BusyEvent, type Task } from "../types/task";
 import type { SavedData, SavedSet } from "../types/saves";
-import { SEED_MODE, SEED_WEEK_START, at, seedBusyEvents, seedTasks } from "./seed";
+import { HIRE_PATTERNS, SEED_MODE, SEED_WEEK_START, at, seedBusyEvents, seedTasks } from "./seed";
 
 /**
  * Built-in test scenarios. They mirror the solver tests in tests/test_solver.cpp, so every case the tests exercise can be
@@ -22,6 +22,8 @@ function base(overrides: Partial<SavedData>): SavedData {
     timeWeight: null,
     humanRate: DEFAULT_HIRE_RATES.human,
     botRate: DEFAULT_HIRE_RATES.bot,
+    maxHumans: null,
+    maxBots: null,
     ...overrides,
   };
 }
@@ -60,8 +62,8 @@ function overloadedWeek(): Task[] {
       priority: rnd(1, 5),
       mandatory: id < 4,
       dependencies: [],
-      // Two thirds can be hired out (human, bot or both), so changing the objective to cost or speed makes the solver hire.
-      ...(id % 3 === 0 ? {} : { hire: id % 3 === 1 ? (["human", "bot"] as const).slice() : (["bot"] as const).slice() }),
+      // All four hiring rules appear (nobody, human only, bot only, either), so changing the objective makes the solver hire.
+      hire: HIRE_PATTERNS[id % 4].slice(),
       ...(deadlineDay !== null ? { deadline: deadlineDay < 7 ? at(deadlineDay, 0) : at(6, 23, 59) } : {}),
     });
     id += 1;
@@ -81,11 +83,17 @@ function dependencyChains(): Task[] {
         priority: 1 + (id % 5),
         mandatory: k === 4 && chain < 2,
         dependencies: k > 0 ? [`c${id - 1}`] : [],
+        hire: HIRE_PATTERNS[id % 4].slice(),
       });
       id += 1;
     }
   }
   return tasks;
+}
+
+/** Gives every task the hiring rule picked by `rule` (indexes the four patterns: none, human, bot, either). */
+function withHire(tasks: Task[], rule: (index: number) => number): Task[] {
+  return tasks.map((task, index) => ({ ...task, hire: HIRE_PATTERNS[rule(index)].slice() }));
 }
 
 const mk = (id: string, name: string, description: string, data: SavedData, expect: SavedSet["expect"]): SavedSet => ({
@@ -130,9 +138,51 @@ export function builtinScenarios(): SavedSet[] {
       { statuses: ["OPTIMAL", "FEASIBLE"], maxScheduled: 48 },
     ),
     mk(
+      "hire-none",
+      "Hiring · nobody can be hired",
+      "Fastest completion, but no task allows a human or a bot, so everything stays on your own time and nothing is hired.",
+      { ...dense(), objective: "fastest", tasks: withHire(seedTasks(), () => 0) },
+      { statuses: ["OPTIMAL"], hired: false },
+    ),
+    mk(
+      "hire-human-only",
+      "Hiring · humans only",
+      "Fastest completion, every other task can only go to a human (no bots), so the hired team is humans.",
+      { ...dense(), objective: "fastest", tasks: withHire(seedTasks(), (i) => (i % 2 === 0 ? 1 : 0)) },
+      { statuses: ["FEASIBLE", "OPTIMAL"], hired: true, onlyKinds: ["human"] },
+    ),
+    mk(
+      "hire-bot-only",
+      "Hiring · bots only",
+      "Fastest completion, every other task can only go to a bot (no humans), so the hired team is bots.",
+      { ...dense(), objective: "fastest", tasks: withHire(seedTasks(), (i) => (i % 2 === 0 ? 2 : 0)) },
+      { statuses: ["FEASIBLE", "OPTIMAL"], hired: true, onlyKinds: ["bot"] },
+    ),
+    mk(
+      "hire-either",
+      "Hiring · humans or bots",
+      "Fastest completion, every other task allows either kind; the cheaper bot is used unless a limit forces a human.",
+      { ...dense(), objective: "fastest", tasks: withHire(seedTasks(), (i) => (i % 2 === 0 ? 3 : 0)) },
+      { statuses: ["FEASIBLE", "OPTIMAL"], hired: true },
+    ),
+    mk(
+      "hire-team-limit",
+      "Hiring · team of 1 human + 1 bot",
+      "Mixed hiring rules, Fastest completion, at most 1 human and 1 bot working at the same time. Each hired individual has a timeline.",
+      { ...dense(), objective: "fastest", maxHumans: 1, maxBots: 1 },
+      { statuses: ["FEASIBLE", "OPTIMAL"], hired: true, maxHiredHumans: 1, maxHiredBots: 1 },
+    ),
+    mk(
+      "hire-no-bots",
+      "Hiring · bot limit 0 (humans only)",
+      "Mixed hiring rules with the bot limit set to 0: tasks that allowed a bot go to a human or stay with you.",
+      { ...dense(), objective: "fastest", maxBots: 0 },
+      { statuses: ["FEASIBLE", "OPTIMAL"], hired: true, onlyKinds: ["human"], maxHiredBots: 0 },
+    ),
+    mk(
       "overloaded",
       "Overloaded week · about 78 tasks",
-      "About 140% of the free time, some deadlines, 4 mandatory tasks, two thirds hireable. Best score uses only your time; Minimize cost or Fastest completion also hires humans and bots.",
+      "About 140% of the free time, some deadlines, 4 mandatory tasks, a mix of hiring rules (nobody, human only, bot only, either). Best score uses only your time; Minimize cost or Fastest completion also hires humans and bots.",
       base({
         tasks: overloadedWeek(),
         busyEvents: seedBusyEvents(),

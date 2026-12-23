@@ -172,6 +172,23 @@ bool InputParserAndValidator::parse_and_validate(const JsonValue& root,
         }
     }
 
+    // hire_limits (optional): the most hired humans / bots that may work at the same time; absent or null = no limit.
+    if (const JsonValue* limits = root.find("hire_limits")) {
+        if (!limits->is_object()) {
+            errors.push_back("'hire_limits' must be an object with optional 'human' and 'bot' integers (0 or more)");
+        } else {
+            for (const char* who : {"human", "bot"}) {
+                const JsonValue* v = limits->find(who);
+                if (!v || v->is_null()) continue;
+                if (!v->is_int() || v->as_int() < 0 || v->as_int() > 1000) {
+                    errors.push_back(std::string("'hire_limits.") + who + "' must be an integer from 0 to 1000");
+                } else {
+                    (std::string(who) == "human" ? out.max_humans : out.max_bots) = static_cast<int>(v->as_int());
+                }
+            }
+        }
+    }
+
     // mandatory_priority_threshold (optional)
     if (const JsonValue* thresh_val = root.find("mandatory_priority_threshold")) {
         if (!thresh_val->is_int()) {
@@ -483,6 +500,17 @@ bool SolutionValidator::validate(const ProblemInput& input,
             }
         }
         scheduled_intervals.push_back(iv);
+    }
+
+    // The team limit: no more individuals of a kind than allowed (tasks sharing an individual were checked above).
+    for (Worker kind : {Worker::Human, Worker::Bot}) {
+        const int cap = hire_cap(input, kind);
+        if (cap < 0) continue;
+        int distinct = 0;
+        for (const auto& entry : by_worker)
+            if (entry.first.rfind(std::string(to_string(kind)) + "-", 0) == 0) ++distinct;
+        if (distinct > cap)
+            errors.push_back("Validator: " + std::to_string(distinct) + " hired " + to_string(kind) + "(s) used, the limit is " + std::to_string(cap));
     }
 
     std::sort(scheduled_intervals.begin(), scheduled_intervals.end(), [](const Interval& a, const Interval& b) {

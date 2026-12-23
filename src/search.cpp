@@ -84,6 +84,7 @@ private:
     std::vector<char> placed_;
     std::vector<int> end_;
     std::vector<Placement> path_;
+    HireTimeline hires_;
     int unplaced_required_ = 0;
     double cur_score_ = 0.0;
     double cur_add_ = 0.0;   // score - cost_weight * cost
@@ -123,8 +124,10 @@ private:
         return true;
     }
 
-    bool hire_start(int i, int ready, int& start_out) const {
-        int s = std::max(T_[i].earliest_start, ready);
+    // Earliest start for hiring `worker` (1 human, 2 bot) given the team limit; false if it misses the deadline.
+    bool hire_start(int i, int ready, int worker, int& start_out) const {
+        if (worker == 0) return false;
+        int s = hires_.earliest(worker, std::max(T_[i].earliest_start, ready), T_[i].duration, opt_.max_workers[worker]);
         if (s + T_[i].duration > T_[i].deadline) return false;
         start_out = s;
         return true;
@@ -134,16 +137,19 @@ private:
         std::string key(placed_.begin(), placed_.end());
         auto& entries = memo_[key];
         const bool with_ends = opt_.hire_enabled;
+        // Without a team limit, finishing hired work earlier is never worse. With a limit it can be (an earlier
+        // interval may block a later hire), so then two states only dominate each other when every end is identical.
+        const bool exact_ends = opt_.max_workers[1] >= 0 || opt_.max_workers[2] >= 0;
         auto ends_le = [&](const std::vector<int>& a) {  // a <= current ends, for every placed task
             for (int i = 0; i < n_; ++i)
-                if (placed_[i] && a[i] > end_[i]) return false;
+                if (placed_[i] && (exact_ends ? a[i] != end_[i] : a[i] > end_[i])) return false;
             return true;
         };
         auto cur_le = [&](const MemoEntry& e) {  // current <= e on every dimension
             if (cursor > e.cursor || finish_ > e.finish || cur_add_ < e.add - EPS) return false;
             if (with_ends)
                 for (int i = 0; i < n_; ++i)
-                    if (placed_[i] && end_[i] > e.ends[i]) return false;
+                    if (placed_[i] && (exact_ends ? end_[i] != e.ends[i] : end_[i] > e.ends[i])) return false;
             return true;
         };
         for (const auto& e : entries) {
@@ -198,9 +204,12 @@ private:
         for (int i = 0; i < n_; ++i) {
             if (placed_[i]) continue;
             const int ready = ready_time(i);  // lower bound on the start: ignores unplaced prerequisites
-            int s = 0, hs = 0;
+            int s = 0, hs = 0, hs2 = 0;
             bool self_ok = self_start(i, cursor, ready, s);
-            bool hire_ok = hireable(i) && hire_start(i, ready, hs);
+            bool hire1 = hireable(i) && hire_start(i, ready, T_[i].hire_worker, hs);
+            // The other kind of worker is only worth a branch when it can start sooner (the first kind is cheapest or full).
+            bool hire2 = hireable(i) && T_[i].alt_worker != 0 && hire_start(i, ready, T_[i].alt_worker, hs2) && (!hire1 || hs2 < hs);
+            bool hire_ok = hire1 || hire2;
             if (!self_ok && !hire_ok) {
                 if (T_[i].required) return;  // a required task can no longer meet its deadline: dead branch
                 continue;
@@ -217,9 +226,13 @@ private:
             for (int p : T_[i].preds) if (!placed_[p]) { is_ready = false; break; }
             if (!is_ready) continue;
             if (self_ok) cands.push_back({i, s, 0, 1, T_[i].score / T_[i].duration});
-            if (hire_ok) {
+            if (hire1) {
                 double gain = T_[i].score - opt_.cost_weight * T_[i].hire_cost;
                 cands.push_back({i, hs, T_[i].hire_worker, gain > 0 ? 0 : 2, gain});
+            }
+            if (hire2) {
+                double gain = T_[i].score - opt_.cost_weight * T_[i].alt_cost;
+                cands.push_back({i, hs2, T_[i].alt_worker, gain > 0 ? 0 : 2, gain});
             }
         }
 
@@ -265,11 +278,12 @@ private:
 
         for (const Cand& c : cands) {
             const SearchTask& t = T_[c.i];
-            const double hire_cost = c.worker != 0 ? t.hire_cost : 0.0;
+            const double hire_cost = hire_cost_for(t, c.worker);
             const int old_finish = finish_;
             placed_[c.i] = 1;
             end_[c.i] = c.start + t.duration;
             path_.push_back({c.i, c.start, c.worker});
+            if (c.worker != 0) hires_.add(c.worker, c.start, end_[c.i]);
             if (t.required) --unplaced_required_;
             cur_score_ += t.score;
             cur_add_ += t.score - opt_.cost_weight * hire_cost;
@@ -281,6 +295,7 @@ private:
             cur_add_ -= t.score - opt_.cost_weight * hire_cost;
             cur_score_ -= t.score;
             if (t.required) ++unplaced_required_;
+            if (c.worker != 0) hires_.remove_last(c.worker);
             path_.pop_back();
             placed_[c.i] = 0;
             if (timed_out_ || proved_) return;
@@ -289,6 +304,31 @@ private:
 };
 
 }  // namespace
+
+int HireTimeline::earliest(int worker, int base, int duration, int cap) const {
+    if (cap < 0) return base;
+    if (cap == 0) return HORIZON_MINUTES * 4;
+    const auto& iv = iv_[worker];
+    std::vector<int> candidates{base};
+    for (const auto& x : iv) if (x.second > base) candidates.push_back(x.second);
+    std::sort(candidates.begin(), candidates.end());
+    for (int s : candidates) {
+        const int e = s + duration;
+        std::vector<std::pair<int, int>> in_window;
+        for (const auto& x : iv) if (x.first < e && x.second > s) in_window.push_back(x);
+        // Most tasks of this kind running at the same moment inside the window; a new one needs a free individual.
+        int peak = 0;
+        auto count_at = [&](int p) {
+            int c = 0;
+            for (const auto& x : in_window) if (x.first <= p && p < x.second) ++c;
+            return c;
+        };
+        peak = count_at(s);
+        for (const auto& x : in_window) if (x.first > s) peak = std::max(peak, count_at(x.first));
+        if (peak < cap) return s;
+    }
+    return HORIZON_MINUTES * 4;  // unreachable: after the last end nothing overlaps
+}
 
 SearchResult SearchEngine::run(const std::vector<SearchTask>& tasks, const IntervalManager& busy, const SearchOptions& options) {
     Search s(tasks, busy, options);
@@ -307,7 +347,7 @@ double evaluate_placements(const std::vector<SearchTask>& tasks, const std::vect
     for (const auto& p : placements) {
         const SearchTask& t = tasks[p.task];
         score += t.score;
-        if (p.worker != 0) cost += t.hire_cost;
+        if (p.worker != 0) cost += hire_cost_for(t, p.worker);
         finish = std::max(finish, p.start + t.duration);
     }
     return score - options.cost_weight * cost - options.time_weight * finish / 60.0;

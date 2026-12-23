@@ -129,6 +129,8 @@ struct ProblemInput {
     double time_weight = 0.0;           // score points charged per hour until the last task finishes
     double human_rate = 12.0;           // cost units per hour of hired human work
     double bot_rate = 4.0;              // cost units per hour of bot work
+    int max_humans = -1;                // most hired humans working at the same time; -1 = no limit, 0 = none
+    int max_bots = -1;                  // same for bots
     std::vector<BusyEvent> busy_events;
     std::vector<Task> tasks;
 };
@@ -201,12 +203,33 @@ inline double hire_rate(const ProblemInput& input, Worker w) {
     return w == Worker::Human ? input.human_rate : w == Worker::Bot ? input.bot_rate : 0.0;
 }
 
+// Most individuals of this kind that may work at the same time (-1 = no limit).
+inline int hire_cap(const ProblemInput& input, Worker w) {
+    return w == Worker::Human ? input.max_humans : w == Worker::Bot ? input.max_bots : 0;
+}
+
+// A worker kind is usable for a task when the task allows it and the team limit is not zero.
+inline bool hire_allowed(const ProblemInput& input, const Task& t, Worker w) {
+    if (w == Worker::Human) return t.hire_human && input.max_humans != 0;
+    if (w == Worker::Bot) return t.hire_bot && input.max_bots != 0;
+    return false;
+}
+
 // Cheapest allowed worker for a task; Worker::Self means "cannot be hired".
 inline Worker cheapest_hire(const ProblemInput& input, const Task& t) {
-    if (t.hire_human && t.hire_bot) return input.bot_rate <= input.human_rate ? Worker::Bot : Worker::Human;
-    if (t.hire_bot) return Worker::Bot;
-    if (t.hire_human) return Worker::Human;
+    const bool h = hire_allowed(input, t, Worker::Human), b = hire_allowed(input, t, Worker::Bot);
+    if (h && b) return input.bot_rate <= input.human_rate ? Worker::Bot : Worker::Human;
+    if (b) return Worker::Bot;
+    if (h) return Worker::Human;
     return Worker::Self;
+}
+
+// The other usable worker kind when a task allows both (the one that is not the cheapest), else Worker::Self.
+inline Worker other_hire(const ProblemInput& input, const Task& t) {
+    const Worker first = cheapest_hire(input, t);
+    if (first == Worker::Self) return Worker::Self;
+    const Worker second = first == Worker::Human ? Worker::Bot : Worker::Human;
+    return hire_allowed(input, t, second) ? second : Worker::Self;
 }
 
 }  // namespace lazy_planner

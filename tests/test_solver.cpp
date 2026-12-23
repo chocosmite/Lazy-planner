@@ -934,6 +934,131 @@ void test_individual_hired_workers_with_own_timelines() {
     ASSERT_TRUE(json.find("\"hired_workers\":[") != std::string::npos);
 }
 
+void test_team_limits() {
+    // The user is busy all week; every task is hired. Six independent 2 h human-only tasks.
+    auto make = [&](int max_humans, int max_bots, bool both) {
+        ProblemInput in;
+        in.objective = Objective::Fastest;
+        in.cost_weight = 0.0;
+        in.time_weight = 0.5;
+        in.max_humans = max_humans;
+        in.max_bots = max_bots;
+        in.busy_events = {BusyEvent{"all", "", "", 0, HORIZON_MINUTES}};
+        for (int k = 0; k < 6; ++k) in.tasks.push_back(hirable(make_task("h" + std::to_string(k), 120, 3, false), true, both));
+        return in;
+    };
+    // No limit: all six run at once.
+    SolverOutput free_run = Solver::solve(make(-1, -1, false));
+    ASSERT_TRUE(free_run.validator_passed);
+    ASSERT_EQ(free_run.hired_workers.size(), 6u);
+    ASSERT_EQ(free_run.finish_minute, 120);
+
+    // Two humans: three rounds of two tasks.
+    SolverOutput two = Solver::solve(make(2, -1, false));
+    ASSERT_TRUE(two.validator_passed);
+    ASSERT_EQ(two.scheduled_tasks.size(), 6u);
+    ASSERT_EQ(two.hired_workers.size(), 2u);
+    ASSERT_EQ(two.finish_minute, 360);
+    for (const auto& w : two.hired_workers) ASSERT_EQ(w.tasks, 3);
+
+    // One human: strictly sequential.
+    SolverOutput one = Solver::solve(make(1, -1, false));
+    ASSERT_TRUE(one.validator_passed);
+    ASSERT_EQ(one.hired_workers.size(), 1u);
+    ASSERT_EQ(one.finish_minute, 720);
+
+    // No humans at all: human-only tasks cannot be done, nothing is hired and the optional tasks are left out.
+    SolverOutput zero = Solver::solve(make(0, -1, false));
+    ASSERT_TRUE(zero.validator_passed);
+    ASSERT_EQ(zero.scheduled_tasks.size(), 0u);
+    ASSERT_EQ(zero.hired_workers.size(), 0u);
+
+    // Tasks that allow both kinds fall back to the other kind when one kind is capped at zero...
+    SolverOutput bots_only = Solver::solve(make(0, -1, true));
+    ASSERT_TRUE(bots_only.validator_passed);
+    ASSERT_EQ(bots_only.scheduled_tasks.size(), 6u);
+    for (const auto& st : bots_only.scheduled_tasks) ASSERT_TRUE(st.worker == Worker::Bot);
+
+    // ...and use both kinds when each is limited: 1 human + 1 bot finish six tasks in three rounds, not six.
+    SolverOutput mixed = Solver::solve(make(1, 1, true));
+    ASSERT_TRUE(mixed.validator_passed);
+    ASSERT_EQ(mixed.scheduled_tasks.size(), 6u);
+    ASSERT_TRUE(mixed.hired_workers.size() <= 2u);
+    ASSERT_EQ(mixed.finish_minute, 360);
+
+    // The validator rejects a plan that uses more individuals than the limit.
+    SolverOutput bad = free_run;
+    std::vector<std::string> errors;
+    ASSERT_TRUE(!SolutionValidator::validate(make(2, -1, false), bad, errors));
+
+    // JSON contract for the limits.
+    SolverOutput j = parse_and_solve(R"({"week_start":"2026-12-07","objective":"fastest","hire_limits":{"human":1,"bot":0},
+        "busy_events":[{"id":"b","start":"2026-12-07T00:00","end":"2026-12-14T00:00"}],
+        "tasks":[{"id":"a","duration_minutes":60,"priority":3,"hire":["human","bot"]},{"id":"b2","duration_minutes":60,"priority":3,"hire":["human","bot"]}]})");
+    ASSERT_TRUE(j.validator_passed);
+    ASSERT_EQ(j.hired_workers.size(), 1u);
+    ASSERT_TRUE(j.hired_workers[0].type == Worker::Human);
+    SolverOutput badJson = parse_and_solve(R"({"week_start":"2026-12-07","hire_limits":{"human":-1},"tasks":[]})");
+    ASSERT_TRUE(badJson.status == SolverStatus::InvalidInput);
+}
+
+void test_team_limits_vs_bruteforce() {
+    // Human-only hired tasks with deadlines and a limit of K humans: the search must pick the same best subset as an
+    // exhaustive check over every subset and every ordering on K machines.
+    std::mt19937 rng(9001);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    for (int iter = 0; iter < 60; ++iter) {
+        ProblemInput in;
+        in.objective = Objective::MinCost;
+        in.cost_weight = 0.2;
+        in.max_humans = rnd(1, 2);
+        in.busy_events = {BusyEvent{"all", "", "", 0, HORIZON_MINUTES}};
+        const int n = rnd(2, 6);
+        for (int i = 0; i < n; ++i) {
+            Task t = hirable(make_task("t" + std::to_string(i), 30 * rnd(1, 4), rnd(1, 5), false), true, false);
+            t.deadline = t.duration_minutes + 30 * rnd(0, 6);
+            in.tasks.push_back(t);
+        }
+        SolverOutput out = Solver::solve(in);
+        ASSERT_TRUE(out.validator_passed);
+        ASSERT_TRUE(out.status == SolverStatus::Optimal);
+
+        auto feasible = [&](const std::vector<int>& subset) {
+            std::vector<int> perm = subset;
+            std::sort(perm.begin(), perm.end());
+            do {
+                std::vector<int> free_at(in.max_humans, 0);
+                bool ok = true;
+                for (int i : perm) {
+                    auto m = std::min_element(free_at.begin(), free_at.end());
+                    int end = *m + in.tasks[i].duration_minutes;
+                    if (end > *in.tasks[i].deadline) { ok = false; break; }
+                    *m = end;
+                }
+                if (ok) return true;
+            } while (std::next_permutation(perm.begin(), perm.end()));
+            return subset.empty();
+        };
+        double best = 0.0;
+        for (int mask = 0; mask < (1 << n); ++mask) {
+            std::vector<int> subset;
+            double v = 0.0;
+            for (int i = 0; i < n; ++i)
+                if (mask & (1 << i)) {
+                    subset.push_back(i);
+                    const Task& t = in.tasks[i];
+                    v += ScoreEngine::task_score(t.priority, t.duration_minutes) - in.cost_weight * hire_rate(in, Worker::Human) * t.duration_minutes / 60.0;
+                }
+            if (v > best + 1e-9 && feasible(subset)) best = v;
+        }
+        double got = out.score - in.cost_weight * out.total_cost;
+        if (std::abs(got - best) > 1e-6)
+            throw std::runtime_error("team limit iteration " + std::to_string(iter) + ": solver " + std::to_string(got) +
+                                     " != brute force " + std::to_string(best));
+        ASSERT_TRUE(static_cast<int>(out.hired_workers.size()) <= in.max_humans);
+    }
+}
+
 void test_hiring_search_vs_bruteforce_small() {
     // Tiny random instances where each task may be hired or done on a short window; the search must agree with
     // an exhaustive check over "who does what" (own time uses a window too small for everything).
@@ -1179,6 +1304,8 @@ int main() {
     run_test("Objectives: min cost vs fastest finish", test_objectives_min_cost_vs_fastest);
     run_test("Hired tasks: parallel time, dependencies, validator", test_hired_dependencies_and_busy_time);
     run_test("Hired individuals: own timelines, reuse, double-booking rejected", test_individual_hired_workers_with_own_timelines);
+    run_test("Team limits: humans/bots capped, fallback to the other kind, validator", test_team_limits);
+    run_test("Team limits vs brute force (60 random instances)", test_team_limits_vs_bruteforce);
     run_test("ALNS improves a short B&B incumbent", test_alns_improves_incumbent);
     run_test("Hiring search matches brute force (small)", test_hiring_search_vs_bruteforce_small);
     run_test("Dense week: objectives, hiring, custom gap, ALNS vs B&B", test_dense_week_objectives_hiring_alns);

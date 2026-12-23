@@ -25,6 +25,8 @@ function solve(data: SavedData, timeLimitMs = 2500): Record<string, any> {
       timeWeight: data.timeWeight,
       humanRate: data.humanRate,
       botRate: data.botRate,
+      maxHumans: data.maxHumans ?? null,
+      maxBots: data.maxBots ?? null,
     }),
     time_limit_ms: timeLimitMs,
   };
@@ -38,7 +40,7 @@ const scenarios = builtinScenarios();
 test("there is a built-in scenario for every case the solver tests cover", () => {
   const ids = scenarios.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length, "ids are unique");
-  for (const wanted of ["dense", "dense-fastest", "dense-mincost", "dense-gap30", "overloaded", "chains", "best-effort-threshold", "best-effort-conflict", "hiring-rescue"]) {
+  for (const wanted of ["dense", "dense-fastest", "dense-mincost", "dense-gap30", "overloaded", "chains", "best-effort-threshold", "best-effort-conflict", "hiring-rescue", "hire-none", "hire-human-only", "hire-bot-only", "hire-either", "hire-team-limit", "hire-no-bots"]) {
     assert.ok(ids.includes(`builtin-${wanted}`), `missing scenario ${wanted}`);
   }
   assert.ok(scenarios.every((s) => s.builtin && s.expect));
@@ -66,6 +68,12 @@ for (const scenario of scenarios) {
     if (expect.maxScheduled !== undefined) assert.ok(out.scheduled_tasks.length <= expect.maxScheduled, `scheduled ${out.scheduled_tasks.length} > ${expect.maxScheduled}`);
     if (expect.hired === true) assert.ok(out.hired_minutes > 0 && out.total_cost > 0, "something was hired");
     if (expect.hired === false) assert.equal(out.hired_minutes, 0);
+    if (expect.onlyKinds) {
+      for (const t of out.scheduled_tasks.filter((x: any) => x.worker !== "self")) assert.ok(expect.onlyKinds.includes(t.worker), `${t.id} hired as ${t.worker}`);
+    }
+    const team = (kind: string) => (out.hired_workers ?? []).filter((w: any) => w.type === kind).length;
+    if (expect.maxHiredHumans !== undefined) assert.ok(team("human") <= expect.maxHiredHumans, `${team("human")} humans`);
+    if (expect.maxHiredBots !== undefined) assert.ok(team("bot") <= expect.maxHiredBots, `${team("bot")} bots`);
 
     // Every hired individual has their own timeline: tasks sharing a worker id never overlap, and the team summary matches.
     const hiredTasks = out.scheduled_tasks.filter((t: any) => t.worker !== "self");
@@ -144,4 +152,23 @@ test("overloaded week: switching the objective makes the solver hire humans/bots
     assert.equal(out.validator_passed, true);
     assert.ok(out.hired_minutes > 0 && out.hired_workers.length > 0, `${objective} hires someone`);
   }
+});
+
+test("hiring rules are diverse: every dense task set mixes nobody / human only / bot only / either", () => {
+  const rules = new Set(scenarios.find((s) => s.id === "builtin-dense")!.data.tasks.map((t) => (t.hire ?? []).join("+")));
+  assert.deepEqual([...rules].sort(), ["", "bot", "bot+human", "human"].sort().map((r) => (r === "bot+human" ? "human+bot" : r)).sort());
+});
+
+test("team limits: a smaller team never finishes sooner, and individuals never exceed the limit", () => {
+  const base = scenarios.find((s) => s.id === "builtin-hire-either")!.data;
+  const finish = (maxHumans: number | null, maxBots: number | null) => {
+    const out = solve({ ...base, maxHumans, maxBots }, 1500);
+    assert.equal(out.validator_passed, true);
+    assert.ok(maxHumans === null || out.hired_workers.filter((w: any) => w.type === "human").length <= maxHumans);
+    assert.ok(maxBots === null || out.hired_workers.filter((w: any) => w.type === "bot").length <= maxBots);
+    return out.objective_value as number;
+  };
+  const unlimited = finish(null, null);
+  const none = finish(0, 0);
+  assert.ok(unlimited >= none - 1e-6, "hiring never hurts the objective when it is allowed");
 });

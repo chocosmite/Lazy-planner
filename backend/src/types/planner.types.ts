@@ -15,6 +15,8 @@ export interface SolverRequest {
   time_weight?: number;
   /** Cost units per hour of hired work. */
   hire_rates?: { human?: number; bot?: number };
+  /** Most hired humans / bots working at once; missing or null = no limit, 0 = none. */
+  hire_limits?: { human?: number | null; bot?: number | null };
   alns?: boolean;
   seed?: number;
   busy_events: { id: string; title?: string; start: string; end: string }[];

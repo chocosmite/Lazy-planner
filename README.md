@@ -29,6 +29,10 @@ The full product specification (in Vietnamese) is in [AGENTS.md](AGENTS.md).
 - Hired work costs `hourly rate × duration` (defaults: human 12/h, bot 4/h, editable) and ignores your busy events.
 - **Individual workers:** hired people are individuals (`human-1`, `human-2`, `bot-1`, …). They work in parallel, each
   does one task at a time, and each has their own timeline. The solver hires as few individuals as it needs.
+- **Team limits:** cap how many humans and how many bots may work at the same time (blank = no limit, 0 = none). Tasks
+  that allow both kinds fall back to the other kind when one is full or set to 0; a task waits for a free individual
+  when its team is busy.
+- **Hiring rules per task:** nobody (only you), humans only, bots only, or either.
 - **Objectives:**
   - *Best score*: your own time only, no hiring.
   - *Minimize cost*: hire only when the score gained is worth the money.
@@ -134,6 +138,7 @@ Input and output formats are in [AGENTS.md](AGENTS.md) (Appendix A and B) and th
 | `objective` | `score` (default), `min_cost`, `fastest` |
 | `cost_weight`, `time_weight` | Override the objective's default weights |
 | `hire_rates` | `{"human": 12, "bot": 4}` hourly rates |
+| `hire_limits` | `{"human": 2, "bot": 1}` most hired individuals working at once (omit or `null` = no limit, `0` = none) |
 | `alns`, `seed` | Switch the ALNS pass on or off, and its random seed |
 | task `hire` | `["human"]`, `["bot"]` or both |
 
@@ -149,7 +154,7 @@ HTTP API and environment variables.
 | `npm run test:scenarios` | Every built-in scenario through the solver, plus the saved-set logic |
 | `npm run benchmark` | Greedy vs Branch & Bound vs B&B + ALNS, written to [docs/benchmark.md](docs/benchmark.md) |
 
-The solver's own unit tests (28) are in [tests/test_solver.cpp](tests/test_solver.cpp):
+The solver's own unit tests (30) are in [tests/test_solver.cpp](tests/test_solver.cpp):
 
 ```powershell
 g++ -std=c++17 -O2 -Iinclude (Get-ChildItem src\*.cpp | Where-Object Name -ne main.cpp).FullName tests\test_solver.cpp -o test_solver.exe
@@ -175,5 +180,5 @@ examples/          Sample input files
 ## Limits
 
 - The Branch & Bound bound is loose, so large weeks are rarely proven optimal within the time limit.
-- Hired work has no cap on the number of individuals and ignores your busy events and gaps.
+- Hired work ignores your busy events and gaps. Without team limits the number of individuals is unlimited.
 - Saved task sets live in the browser's local storage, not on a server.

@@ -23,6 +23,9 @@ interface PlannerState {
   timeWeight: number | null;
   humanRate: number;
   botRate: number;
+  /** Most hired humans / bots working at the same time; null = no limit. */
+  maxHumans: number | null;
+  maxBots: number | null;
   serviceMode: "mock" | "backend";
   result: PlanResult | null;
   solveStatus: SolveStatus;
@@ -51,6 +54,8 @@ interface PlannerState {
   setCostWeight: (weight: number | null) => void;
   setTimeWeight: (weight: number | null) => void;
   setHireRate: (worker: "human" | "bot", rate: number) => void;
+  /** Most hired individuals of this kind working at once; null = no limit. */
+  setMaxWorkers: (worker: "human" | "bot", limit: number | null) => void;
   setMandatoryPriorityThreshold: (threshold: number) => void;
   clearResult: () => void;
   generateSchedule: () => Promise<void>;
@@ -68,6 +73,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   timeWeight: null,
   humanRate: DEFAULT_HIRE_RATES.human,
   botRate: DEFAULT_HIRE_RATES.bot,
+  maxHumans: null,
+  maxBots: null,
   serviceMode: plannerService.mode,
   result: null,
   solveStatus: "idle",
@@ -90,6 +97,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       timeWeight: state.timeWeight,
       humanRate: state.humanRate,
       botRate: state.botRate,
+      maxHumans: state.maxHumans,
+      maxBots: state.maxBots,
     });
     const save: SavedSet = {
       id: newSaveId(),
@@ -120,6 +129,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       timeWeight: state.timeWeight,
       humanRate: state.humanRate,
       botRate: state.botRate,
+      maxHumans: state.maxHumans,
+      maxBots: state.maxBots,
     });
     const updated: SavedSet = { ...old, data, createdAt: new Date().toISOString() };
     const saves = state.saves.map((s) => (s.id === id ? updated : s));
@@ -132,7 +143,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     const found = get().saves.find((s) => s.id === id);
     if (!found) return false;
     const data = cloneData(found.data);
-    set({ ...data, result: null, solveStatus: "idle", error: null });
+    set({ ...data, maxHumans: data.maxHumans ?? null, maxBots: data.maxBots ?? null, result: null, solveStatus: "idle", error: null });
     return true;
   },
 
@@ -166,6 +177,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       timeWeight: null,
       humanRate: DEFAULT_HIRE_RATES.human,
       botRate: DEFAULT_HIRE_RATES.bot,
+      maxHumans: null,
+      maxBots: null,
       result: null,
       solveStatus: "idle",
       error: null,
@@ -201,6 +214,10 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   setTimeWeight: (weight) => set({ timeWeight: weight, result: null }),
   setHireRate: (worker, rate) =>
     set(worker === "human" ? { humanRate: Math.max(0, rate), result: null } : { botRate: Math.max(0, rate), result: null }),
+  setMaxWorkers: (worker, limit) => {
+    const value = limit === null ? null : Math.max(0, Math.min(1000, Math.round(limit)));
+    set(worker === "human" ? { maxHumans: value, result: null } : { maxBots: value, result: null });
+  },
   setMandatoryPriorityThreshold: (threshold) =>
     set({ mandatoryPriorityThreshold: threshold, result: null }),
 
@@ -213,7 +230,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   generateSchedule: async () => {
     const { tasks, busyEvents, weekStart, mode, mandatoryPriorityThreshold } = get();
-    const { breakMinutes, objective, costWeight, timeWeight, humanRate, botRate } = get();
+    const { breakMinutes, objective, costWeight, timeWeight, humanRate, botRate, maxHumans, maxBots } = get();
 
     const issues = validatePlannerInput(tasks, busyEvents, weekStart, mode);
     if (issues.length > 0) {
@@ -233,6 +250,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         timeWeight,
         humanRate,
         botRate,
+        maxHumans,
+        maxBots,
       });
       const result = await plannerService.solve(request);
       set({ result, solveStatus: "idle" });

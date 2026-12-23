@@ -145,6 +145,7 @@ private:
     Eval decode(const Seq& s) const {
         Eval ev;
         std::vector<int> end(n_, -1);
+        HireTimeline hires;
         int cursor = -1, finish = 0, required_in = 0, required_total = 0;
         double score = 0.0, cost = 0.0;
         ev.placements.reserve(s.size());
@@ -164,10 +165,11 @@ private:
                 start = *slot;
                 cursor = start + t.duration;
             } else {
-                if (!opt_.hire_enabled || d.worker != t.hire_worker) return ev;
-                start = std::max(t.earliest_start, ready);
+                if (!opt_.hire_enabled || !can_hire_with(t, d.worker)) return ev;
+                start = hires.earliest(d.worker, std::max(t.earliest_start, ready), t.duration, opt_.max_workers[d.worker]);
                 if (start + t.duration > t.deadline) return ev;
-                cost += t.hire_cost;
+                hires.add(d.worker, start, start + t.duration);
+                cost += hire_cost_for(t, d.worker);
             }
             end[d.task] = start + t.duration;
             finish = std::max(finish, end[d.task]);
@@ -268,7 +270,10 @@ private:
             }
         };
         for (int pos = lo; pos <= hi; ++pos) consider(pos, 0);
-        if (opt_.hire_enabled && T_[task].hire_worker != 0 && lo <= hi) consider(lo, T_[task].hire_worker);
+        if (opt_.hire_enabled && T_[task].hire_worker != 0 && lo <= hi) {
+            consider(lo, T_[task].hire_worker);
+            if (T_[task].alt_worker != 0) consider(lo, T_[task].alt_worker);
+        }
         (void)base_value;
         if (second_value) *second_value = second;
         return best;
@@ -278,6 +283,7 @@ private:
     Eval decode_partial(const Seq& s) const {
         Eval ev;
         std::vector<int> end(n_, -1);
+        HireTimeline hires;
         int cursor = -1, finish = 0;
         double score = 0.0, cost = 0.0;
         for (const auto& d : s) {
@@ -296,10 +302,11 @@ private:
                 start = *slot;
                 cursor = start + t.duration;
             } else {
-                if (!opt_.hire_enabled || d.worker != t.hire_worker) return ev;
-                start = std::max(t.earliest_start, ready);
+                if (!opt_.hire_enabled || !can_hire_with(t, d.worker)) return ev;
+                start = hires.earliest(d.worker, std::max(t.earliest_start, ready), t.duration, opt_.max_workers[d.worker]);
                 if (start + t.duration > t.deadline) return ev;
-                cost += t.hire_cost;
+                hires.add(d.worker, start, start + t.duration);
+                cost += hire_cost_for(t, d.worker);
             }
             end[d.task] = start + t.duration;
             finish = std::max(finish, end[d.task]);

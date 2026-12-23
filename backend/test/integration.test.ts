@@ -70,6 +70,25 @@ test("11b invalid objective is reported by the solver as INVALID_INPUT", async (
   assert.equal(((await r.json()) as { status: string }).status, "INVALID_INPUT");
 });
 
+test("11c hire_limits cap the hired team and are validated by the solver", async () => {
+  const request = {
+    ...base,
+    objective: "fastest",
+    time_weight: 1,
+    cost_weight: 0,
+    hire_limits: { human: 1, bot: 0 },
+    busy_events: [{ id: "all", title: "Busy", start: "2026-12-07T00:00", end: "2026-12-14T00:00" }],
+    tasks: [0, 1, 2].map((k) => ({ id: "t" + k, title: "T", duration_minutes: 60, priority: 3, mandatory: false, dependencies: [], hire: ["human", "bot"] })),
+  };
+  const out = (await (await post(request)).json()) as Record<string, any>;
+  assert.equal(out.validator_passed, true);
+  assert.equal(out.hired_workers.length, 1, "one human at a time, no bots");
+  assert.equal(out.hired_workers[0].type, "human");
+  assert.equal(out.finish_minute, 180, "three one-hour tasks one after the other");
+  const bad = (await (await post({ ...request, hire_limits: { human: -2 } })).json()) as { status: string };
+  assert.equal(bad.status, "INVALID_INPUT");
+});
+
 test("health reports solver available", async () => {
   const r = await fetch(`${url}/health`);
   assert.equal(r.status, 200);

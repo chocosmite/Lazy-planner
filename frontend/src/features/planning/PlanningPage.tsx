@@ -53,6 +53,9 @@ export function PlanningPage() {
   const humanRate = usePlannerStore((state) => state.humanRate);
   const botRate = usePlannerStore((state) => state.botRate);
   const setHireRate = usePlannerStore((state) => state.setHireRate);
+  const maxHumans = usePlannerStore((state) => state.maxHumans);
+  const maxBots = usePlannerStore((state) => state.maxBots);
+  const setMaxWorkers = usePlannerStore((state) => state.setMaxWorkers);
   const setThreshold = usePlannerStore((state) => state.setMandatoryPriorityThreshold);
   const generateSchedule = usePlannerStore((state) => state.generateSchedule);
   const addBusyEvent = usePlannerStore((state) => state.addBusyEvent);
@@ -234,6 +237,34 @@ export function PlanningPage() {
                           step={0.5}
                           value={botRate}
                           onChange={(event) => setHireRate("bot", Number(event.target.value))}
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="max-humans">
+                          Max humans at once
+                        </label>
+                        <Input
+                          id="max-humans"
+                          type="number"
+                          min={0}
+                          step={1}
+                          placeholder="no limit"
+                          value={maxHumans ?? ""}
+                          onChange={(event) => setMaxWorkers("human", parseOptional(event.target.value))}
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="max-bots">
+                          Max bots at once
+                        </label>
+                        <Input
+                          id="max-bots"
+                          type="number"
+                          min={0}
+                          step={1}
+                          placeholder="no limit"
+                          value={maxBots ?? ""}
+                          onChange={(event) => setMaxWorkers("bot", parseOptional(event.target.value))}
                         />
                       </div>
                       <div>
