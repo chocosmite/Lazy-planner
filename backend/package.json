@@ -1,0 +1,24 @@
+{
+  "name": "lazy-planner-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "HTTP bridge that runs the standalone C++ Lazy Planner solver.",
+  "scripts": {
+    "build:solver": "node scripts/build-solver.mjs",
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.8.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

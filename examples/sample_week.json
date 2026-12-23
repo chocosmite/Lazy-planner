@@ -1,0 +1,48 @@
+{
+  "week_start": "2026-12-07",
+  "mode": "normal",
+  "busy_events": [
+    {
+      "id": "busy-mon-morning",
+      "title": "Monday Lecture",
+      "start": "2026-12-07T08:00",
+      "end": "2026-12-07T11:30"
+    },
+    {
+      "id": "busy-tue-lab",
+      "title": "Lab Session",
+      "start": "2026-12-08T13:00",
+      "end": "2026-12-08T16:00"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-report",
+      "title": "Submit Weekly Report",
+      "duration_minutes": 90,
+      "priority": 5,
+      "mandatory": true,
+      "earliest_start": "2026-12-07T07:00",
+      "deadline": "2026-12-07T13:00",
+      "dependencies": []
+    },
+    {
+      "id": "task-study",
+      "title": "Algorithm Practice",
+      "duration_minutes": 120,
+      "priority": 4,
+      "mandatory": false,
+      "earliest_start": "2026-12-07T08:00",
+      "deadline": "2026-12-09T22:00",
+      "dependencies": []
+    },
+    {
+      "id": "task-reading",
+      "title": "Read Research Paper",
+      "duration_minutes": 60,
+      "priority": 3,
+      "mandatory": false,
+      "dependencies": []
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+// Runs every built-in test scenario (frontend/src/mocks/scenarios.ts) through the real C++ solver and checks the
+// documented expectation, and tests the save / load logic of "Saved task sets".
+//   npm run test:scenarios
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { builtinScenarios } from "../frontend/src/mocks/scenarios.ts";
+import { buildSolverRequest, validatePlannerInput } from "../frontend/src/lib/taskValidation.ts";
+import { cloneData, loadUserSaves, persistUserSaves } from "../frontend/src/lib/savedSets.ts";
+import type { SavedData, SavedSet } from "../frontend/src/types/saves.ts";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const exe = path.join(root, "backend", "bin", process.platform === "win32" ? "lazy_planner.exe" : "lazy_planner");
+
+function solve(data: SavedData, timeLimitMs = 2500): Record<string, any> {
+  const request = {
+    ...buildSolverRequest(data.tasks, data.busyEvents, data.weekStart, {
+      mode: data.mode,
+      breakMinutes: data.breakMinutes,
+      threshold: data.mandatoryPriorityThreshold,
+      objective: data.objective,
+      costWeight: data.costWeight,
+      timeWeight: data.timeWeight,
+      humanRate: data.humanRate,
+      botRate: data.botRate,
+    }),
+    time_limit_ms: timeLimitMs,
+  };
+  const res = spawnSync(exe, ["--compact"], { input: JSON.stringify(request), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(res.status, 0, `solver exited ${res.status}: ${res.stderr}`);
+  return JSON.parse(res.stdout);
+}
+
+const scenarios = builtinScenarios();
+
+test("there is a built-in scenario for every case the solver tests cover", () => {
+  const ids = scenarios.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length, "ids are unique");
+  for (const wanted of ["dense", "dense-fastest", "dense-mincost", "dense-gap30", "overloaded", "chains", "best-effort-threshold", "best-effort-conflict", "hiring-rescue"]) {
+    assert.ok(ids.includes(`builtin-${wanted}`), `missing scenario ${wanted}`);
+  }
+  assert.ok(scenarios.every((s) => s.builtin && s.expect));
+});
+
+for (const scenario of scenarios) {
+  test(`scenario "${scenario.name}" passes frontend validation and matches its expectation`, () => {
+    const d = scenario.data;
+    // The planner UI must accept the data, otherwise the Generate button would refuse it.
+    const issues = validatePlannerInput(d.tasks, d.busyEvents, d.weekStart, d.mode);
+    assert.deepEqual(issues, [], `frontend validation: ${issues.map((i) => i.message).join("; ")}`);
+
+    const out = solve(d);
+    const expect = scenario.expect!;
+    assert.ok(expect.statuses.includes(out.status), `status ${out.status} not in ${expect.statuses.join("/")}`);
+    assert.equal(out.validator_passed, true, "independent validator");
+    assert.equal(out.best_effort === true, expect.bestEffort === true, "best-effort flag");
+    if (expect.bestEffort) {
+      assert.equal(out.mandatory_satisfied, false);
+      assert.ok(out.warnings.some((w: string) => w.includes("best-effort")), "a warning is given");
+    } else {
+      assert.equal(out.mandatory_satisfied, true);
+    }
+    if (expect.minScheduled !== undefined) assert.ok(out.scheduled_tasks.length >= expect.minScheduled, `scheduled ${out.scheduled_tasks.length} < ${expect.minScheduled}`);
+    if (expect.maxScheduled !== undefined) assert.ok(out.scheduled_tasks.length <= expect.maxScheduled, `scheduled ${out.scheduled_tasks.length} > ${expect.maxScheduled}`);
+    if (expect.hired === true) assert.ok(out.hired_minutes > 0 && out.total_cost > 0, "something was hired");
+    if (expect.hired === false) assert.equal(out.hired_minutes, 0);
+
+    // Every hired individual has their own timeline: tasks sharing a worker id never overlap, and the team summary matches.
+    const hiredTasks = out.scheduled_tasks.filter((t: any) => t.worker !== "self");
+    const byWorker = new Map<string, any[]>();
+    for (const t of hiredTasks) {
+      assert.ok(typeof t.worker_id === "string" && t.worker_id.startsWith(`${t.worker}-`), `worker id on ${t.id}`);
+      byWorker.set(t.worker_id, [...(byWorker.get(t.worker_id) ?? []), t]);
+    }
+    for (const list of byWorker.values()) {
+      list.sort((a, b) => a.start.localeCompare(b.start));
+      for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].end <= list[i].start, "one individual, one task at a time");
+    }
+    assert.deepEqual((out.hired_workers ?? []).map((w: any) => w.id).sort(), [...byWorker.keys()].sort());
+    for (const w of out.hired_workers ?? []) assert.equal(w.tasks, byWorker.get(w.id)!.length);
+  });
+}
+
+class FakeStorage {
+  items = new Map<string, string>();
+  getItem(key: string) { return this.items.get(key) ?? null; }
+  setItem(key: string, value: string) { this.items.set(key, value); }
+}
+
+test("saves round-trip through storage; built-ins are never persisted", () => {
+  const storage = new FakeStorage();
+  const [dense, conflict] = scenarios as [SavedSet, SavedSet];
+  const mine: SavedSet = { id: "save-1", name: "Exam week", createdAt: "2026-12-21T10:00:00.000Z", data: cloneData(conflict.data) };
+  persistUserSaves([mine, dense], storage);
+  const loaded = loadUserSaves(storage);
+  assert.equal(loaded.length, 1, "built-in scenario was not stored");
+  assert.equal(loaded[0]!.name, "Exam week");
+  assert.deepEqual(loaded[0]!.data, conflict.data);
+  assert.equal(loaded[0]!.builtin, false);
+});
+
+test("a loaded save solves exactly like the original data", () => {
+  const storage = new FakeStorage();
+  const original = scenarios.find((s) => s.id === "builtin-hiring-rescue")!;
+  persistUserSaves([{ id: "save-2", name: "Rescue", createdAt: "2026-12-21T10:00:00.000Z", data: cloneData(original.data) }], storage);
+  const restored = loadUserSaves(storage)[0]!;
+  const a = solve(original.data);
+  const b = solve(restored.data);
+  assert.equal(b.status, a.status);
+  assert.equal(b.score, a.score);
+  assert.equal(b.total_cost, a.total_cost);
+});
+
+test("cloneData shares nothing with the source", () => {
+  const source = scenarios[0]!.data;
+  const copy = cloneData(source);
+  copy.tasks[0]!.title = "changed";
+  copy.busyEvents.pop();
+  assert.notEqual(source.tasks[0]!.title, "changed");
+  assert.notEqual(source.busyEvents.length, copy.busyEvents.length);
+});
+
+test("corrupt or hand-edited storage is ignored instead of crashing", () => {
+  const storage = new FakeStorage();
+  storage.setItem("lazy-planner.saved-sets.v1", "{not json");
+  assert.deepEqual(loadUserSaves(storage), []);
+  storage.setItem("lazy-planner.saved-sets.v1", JSON.stringify({ not: "an array" }));
+  assert.deepEqual(loadUserSaves(storage), []);
+  const good: SavedSet = { id: "ok", name: "Good", createdAt: "2026-12-21T10:00:00.000Z", data: cloneData(scenarios[0]!.data) };
+  storage.setItem("lazy-planner.saved-sets.v1", JSON.stringify([good, { id: "bad", name: "No data" }, { id: 5 }, null, { ...good, id: "bad2", data: { tasks: "nope" } }]));
+  const loaded = loadUserSaves(storage);
+  assert.deepEqual(loaded.map((s) => s.id), ["ok"]);
+  assert.deepEqual(loadUserSaves(undefined), []);
+});
+
+test("overloaded week: switching the objective makes the solver hire humans/bots", () => {
+  const base = scenarios.find((s) => s.id === "builtin-overloaded")!.data;
+  assert.ok(base.tasks.some((t) => (t.hire?.length ?? 0) > 0), "some tasks can be hired out");
+  assert.equal(solve(base, 1500).hired_minutes, 0, "Best score never hires");
+  for (const objective of ["fastest", "min_cost"] as const) {
+    const out = solve({ ...base, objective }, 2500);
+    assert.equal(out.validator_passed, true);
+    assert.ok(out.hired_minutes > 0 && out.hired_workers.length > 0, `${objective} hires someone`);
+  }
+});

@@ -1,0 +1,13 @@
+{
+  "name": "lazy-planner",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lazy Planner: C++ solver + Express bridge + React frontend. `npm run dev` starts everything.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build:solver": "npm --prefix backend run build:solver",
+    "test": "npm --prefix backend test",
+    "benchmark": "node scripts/benchmark.mjs",
+    "test:scenarios": "backend\\node_modules\\.bin\\tsx --test tests/scenarios.test.ts"
+  }
+}
