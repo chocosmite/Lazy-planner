@@ -5,8 +5,8 @@ import { addDays, datetimeToMinutes, formatDuration, formatTime, parseDateOnly, 
 import { cn } from "../lib/utils";
 
 const LABEL_W = 188;
-const ROW_H = 30;
-const BAR_H = 20;
+const ROW_H = 34;
+const BAR_H = 24;
 const HEADER_H = 44;
 const SECTION_H = 24;
 const MINUTES_PER_DAY = 1440;
@@ -69,8 +69,8 @@ export function GanttChart({
   selectedId,
   onSelect,
 }: GanttChartProps) {
-  const [zoom, setZoom] = useState<ZoomId>("day");
-  const ppm = ZOOMS.find((z) => z.id === zoom)?.ppm ?? 0.3;
+  const [zoom, setZoom] = useState<ZoomId>("week");
+  const ppm = ZOOMS.find((z) => z.id === zoom)?.ppm ?? 0.12;
   const trackW = DAYS * MINUTES_PER_DAY * ppm;
 
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(weekStart, i)), [weekStart]);
@@ -167,6 +167,20 @@ export function GanttChart({
     ].join(","),
   };
 
+  const selectedItem = selectedId ? itemById.get(selectedId) : undefined;
+
+  // Rest: the stretch after each of your tasks that the gap setting keeps free before your next one.
+  const rests = useMemo(() => {
+    const own = items.filter((i) => i.who === "self");
+    const list: { key: string; start: number; end: number }[] = [];
+    for (let i = 0; i < own.length - 1; i += 1) {
+      const room = own[i + 1].start - own[i].end;
+      const length = Math.min(breakMinutes, room);
+      if (length > 0) list.push({ key: own[i].task.id, start: own[i].end, end: own[i].end + length });
+    }
+    return list;
+  }, [items, breakMinutes]);
+
   const totals = useMemo(() => {
     let own = 0;
     let hired = 0;
@@ -176,7 +190,7 @@ export function GanttChart({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-mist px-3 py-2 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-mist px-3 py-2 text-xs text-slate-600">
         <span className="font-medium text-slate-700">Zoom</span>
         {ZOOMS.map((z) => (
           <button
@@ -185,25 +199,32 @@ export function GanttChart({
             aria-pressed={zoom === z.id}
             onClick={() => setZoom(z.id)}
             className={cn(
-              "rounded-md border px-2 py-0.5",
+              "min-h-7 rounded-md border px-2.5 py-1",
               zoom === z.id ? "border-brand-400 bg-brand-50 text-brand-800" : "border-line bg-surface hover:bg-white",
             )}
           >
             {z.label}
           </button>
         ))}
+        {selectedItem ? (
+          <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800" role="status">
+            {selectedItem.task.mandatory ? "★ " : ""}
+            {selectedItem.task.title ?? selectedItem.task.id} · {formatTime(selectedItem.start % MINUTES_PER_DAY)}–
+            {formatTime(selectedItem.end % MINUTES_PER_DAY)} · {WHO_LABEL[selectedItem.who]}
+          </span>
+        ) : null}
         <span className="ml-auto">
           Your time {formatDuration(totals.own)}
           {totals.hired > 0 ? ` · hired ${formatDuration(totals.hired)}` : ""}
         </span>
       </div>
 
-      <div className="max-h-[460px] overflow-auto rounded-b-lg border-b border-line bg-surface" data-testid="gantt-scroll">
+      <div className="max-h-[520px] overflow-auto rounded-b-lg border-b border-line bg-surface" data-testid="gantt-scroll">
         <div className="relative" style={{ width: LABEL_W + trackW }}>
           {/* Sticky time axis */}
           <div className="sticky top-0 z-30 flex border-b border-line bg-surface" style={{ height: HEADER_H }}>
             <div
-              className="sticky left-0 z-40 flex shrink-0 items-end border-r border-line bg-surface px-2 pb-1 text-[11px] text-slate-400"
+              className="sticky left-0 z-40 flex shrink-0 items-end border-r border-line bg-surface px-2 pb-1 text-xs text-slate-500"
               style={{ width: LABEL_W }}
             >
               Resource / task
@@ -217,13 +238,13 @@ export function GanttChart({
                     className={cn("relative border-r border-line", isToday && "bg-brand-50")}
                     style={{ width: MINUTES_PER_DAY * ppm }}
                   >
-                    <p className="px-1.5 pt-0.5 text-[11px] font-semibold text-slate-700">
+                    <p className="px-1.5 pt-0.5 text-xs font-semibold text-slate-700">
                       {parseDateOnly(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
                     </p>
                     {[0, 6, 12, 18].map((hour) => (
                       <span
                         key={hour}
-                        className="absolute bottom-0.5 text-[9px] text-slate-400"
+                        className="absolute bottom-0.5 text-[11px] text-slate-500"
                         style={{ left: hour * 60 * ppm + 3 }}
                       >
                         {String(hour).padStart(2, "0")}:00
@@ -278,6 +299,16 @@ export function GanttChart({
                           {lane.who === "self" ? `${lane.items.length} tasks` : `hired · ${lane.items.length} · ${Math.round(minutes / 6) / 10}h`}
                         </span>
                       </RowLabel>
+                      {lane.who === "self"
+                        ? rests.map((rest) => (
+                            <div
+                              key={rest.key}
+                              className="pointer-events-none absolute z-0 rounded-sm bg-emerald-400/70"
+                              style={{ left: LABEL_W + rest.start * ppm, top: (ROW_H - BAR_H) / 2, width: Math.max(2, (rest.end - rest.start) * ppm), height: BAR_H }}
+                              title={`Rest · ${rest.end - rest.start} min`}
+                            />
+                          ))
+                        : null}
                       {lane.items.map((item) => (
                         <Bar
                           key={item.task.id}
@@ -300,6 +331,7 @@ export function GanttChart({
                 <RowLabel>
                   <button
                     type="button"
+                    tabIndex={-1}
                     onClick={() => onSelect?.(item.task.id)}
                     className={cn(
                       "block w-full truncate text-left text-xs",
@@ -351,13 +383,14 @@ export function GanttChart({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line bg-mist px-3 py-2 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line bg-mist px-3 py-2 text-xs text-slate-600">
         <Legend color="bg-rose-100 border-rose-300" label="Priority 5" />
         <Legend color="bg-brand-50 border-brand-300" label="Priority 4" />
         <Legend color="bg-violet-50 border-violet-300" label="Priority 3" />
         <Legend color="bg-amber-50 border-amber-300" label="Priority 2" />
         <Legend color="bg-slate-100 border-slate-300" label="Priority 1" />
         <Legend color="bg-slate-200 border-slate-300" label="Busy" dashed />
+        <Legend color="bg-emerald-400 border-emerald-400" label="Rest between your tasks" />
         <Legend color="bg-white border-emerald-500" label="Hired human" />
         <Legend color="bg-white border-sky-500" label="Hired bot" dashed />
         <span className="ml-auto">Minimum gap between your tasks: {breakMinutes} min. Select a task to see its dependencies.</span>
@@ -370,7 +403,7 @@ function SectionTitle({ top, text }: { top: number; text: string }) {
   return (
     <div className="absolute left-0 flex" style={{ top, height: SECTION_H, width: "100%" }}>
       <div
-        className="sticky left-0 z-20 flex shrink-0 items-center border-r border-line bg-surface px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400"
+        className="sticky left-0 z-20 flex shrink-0 items-center border-r border-line bg-surface px-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
         style={{ width: LABEL_W, height: SECTION_H }}
       >
         {text}
@@ -419,9 +452,11 @@ const Bar = memo(function Bar({
   return (
     <button
       type="button"
+      tabIndex={-1}
+      aria-label={`${label}, ${formatTime(start % MINUTES_PER_DAY)} to ${formatTime(end % MINUTES_PER_DAY)}, ${WHO_LABEL[who]}`}
       onClick={() => onSelect?.(task.id)}
       className={cn(
-        "absolute z-10 overflow-hidden whitespace-nowrap rounded-sm border px-1 text-left text-[10px] leading-none",
+        "absolute z-10 overflow-hidden whitespace-nowrap rounded-sm border px-1.5 text-left text-xs leading-none",
         TASK_TONES[task.priority] ?? TASK_TONES[3],
         WHO_STYLE[who],
         task.mandatory && "font-semibold",
@@ -434,7 +469,7 @@ const Bar = memo(function Bar({
         task.cost ? ` · cost ${task.cost.toFixed(2)}` : ""
       }`}
     >
-      {width > 34 ? (compact ? label : `${formatTime(start % MINUTES_PER_DAY)}–${formatTime(end % MINUTES_PER_DAY)}`) : null}
+      {compact ? (width >= 64 ? label : null) : width >= 104 ? `${formatTime(start % MINUTES_PER_DAY)}–${formatTime(end % MINUTES_PER_DAY)}` : null}
     </button>
   );
 });

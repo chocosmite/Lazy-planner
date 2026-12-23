@@ -31,7 +31,7 @@ export function Layout() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1">
+        <nav aria-label="Sidebar" className="flex-1 space-y-1">
           {navItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -84,12 +84,34 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-6 py-6">
+        <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pb-6">
           <Suspense fallback={<p className="py-10 text-center text-sm text-slate-400">Loading…</p>}>
             <Outlet />
           </Suspense>
         </main>
       </div>
+
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface md:hidden"
+      >
+        {navItems.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) =>
+              cn(
+                "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs",
+                isActive ? "font-semibold text-brand-700" : "text-slate-600",
+              )
+            }
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { Badge } from "../../components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
 import { Input, Select } from "../../components/ui/fields";
 import { GanttChart } from "../../components/GanttChart";
-import { ResultPanel } from "../../components/ResultPanel";
+import { ResultPanel, VerdictStrip } from "../../components/ResultPanel";
 import { AlertIcon, PlayIcon, PlusIcon, TrashIcon } from "../../components/icons";
 
 const MODES: PlanningMode[] = ["lazy", "normal", "tryhard"];
@@ -210,98 +210,6 @@ export function PlanningPage() {
                     No task is marked "Can be hired out", so nothing will be hired. Tick Human or Bot on a task in the Tasks tab.
                   </p>
                 ) : null}
-                {objective !== "score" ? (
-                  <div className="mt-2 space-y-2 rounded-lg border border-line bg-mist p-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="label" htmlFor="human-rate">
-                          Human cost / hour
-                        </label>
-                        <Input
-                          id="human-rate"
-                          type="number"
-                          min={0}
-                          step={0.5}
-                          value={humanRate}
-                          onChange={(event) => setHireRate("human", Number(event.target.value))}
-                        />
-                      </div>
-                      <div>
-                        <label className="label" htmlFor="bot-rate">
-                          Bot cost / hour
-                        </label>
-                        <Input
-                          id="bot-rate"
-                          type="number"
-                          min={0}
-                          step={0.5}
-                          value={botRate}
-                          onChange={(event) => setHireRate("bot", Number(event.target.value))}
-                        />
-                      </div>
-                      <div>
-                        <label className="label" htmlFor="max-humans">
-                          Max humans at once
-                        </label>
-                        <Input
-                          id="max-humans"
-                          type="number"
-                          min={0}
-                          step={1}
-                          placeholder="no limit"
-                          value={maxHumans ?? ""}
-                          onChange={(event) => setMaxWorkers("human", parseOptional(event.target.value))}
-                        />
-                      </div>
-                      <div>
-                        <label className="label" htmlFor="max-bots">
-                          Max bots at once
-                        </label>
-                        <Input
-                          id="max-bots"
-                          type="number"
-                          min={0}
-                          step={1}
-                          placeholder="no limit"
-                          value={maxBots ?? ""}
-                          onChange={(event) => setMaxWorkers("bot", parseOptional(event.target.value))}
-                        />
-                      </div>
-                      <div>
-                        <label className="label" htmlFor="cost-weight">
-                          Cost weight
-                        </label>
-                        <Input
-                          id="cost-weight"
-                          type="number"
-                          min={0}
-                          step={0.05}
-                          placeholder={String(OBJECTIVE_DEFAULT_WEIGHTS[objective].cost)}
-                          value={costWeight ?? ""}
-                          onChange={(event) => setCostWeight(parseOptional(event.target.value))}
-                        />
-                      </div>
-                      <div>
-                        <label className="label" htmlFor="time-weight">
-                          Finish-time weight
-                        </label>
-                        <Input
-                          id="time-weight"
-                          type="number"
-                          min={0}
-                          step={0.1}
-                          placeholder={String(OBJECTIVE_DEFAULT_WEIGHTS[objective].time)}
-                          value={timeWeight ?? ""}
-                          onChange={(event) => setTimeWeight(parseOptional(event.target.value))}
-                        />
-                      </div>
-                    </div>
-                    <p className="hint">
-                      Maximizes score − cost weight × cost − finish weight × hours until the last task ends. Costs are
-                      rate × hours; only tasks marked "Can be hired out" are delegated.
-                    </p>
-                  </div>
-                ) : null}
               </div>
 
               <div>
@@ -322,6 +230,118 @@ export function PlanningPage() {
                   Promotes tasks with this priority or higher to mandatory before solving.
                 </p>
               </div>
+
+              {objective !== "score" ? (
+                <div className="space-y-4 rounded-lg border border-line bg-mist p-3 md:col-span-2">
+                  <fieldset>
+                    <legend className="text-sm font-semibold text-slate-800">Your hired team</legend>
+                    <p className="hint mt-0.5">
+                      Only tasks marked "Can be hired out" are delegated. Hired people and bots work at the same time as you.
+                    </p>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      <div>
+                        <label className="label" htmlFor="human-rate">
+                          Human rate (per hour)
+                        </label>
+                        <Input
+                          id="human-rate"
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={humanRate}
+                          onChange={(event) => setHireRate("human", Number(event.target.value))}
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="bot-rate">
+                          Bot rate (per hour)
+                        </label>
+                        <Input
+                          id="bot-rate"
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={botRate}
+                          onChange={(event) => setHireRate("bot", Number(event.target.value))}
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="max-humans">
+                          Humans at once (max)
+                        </label>
+                        <Input
+                          id="max-humans"
+                          type="number"
+                          min={0}
+                          step={1}
+                          placeholder="No limit"
+                          value={maxHumans ?? ""}
+                          onChange={(event) => setMaxWorkers("human", parseOptional(event.target.value))}
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="max-bots">
+                          Bots at once (max)
+                        </label>
+                        <Input
+                          id="max-bots"
+                          type="number"
+                          min={0}
+                          step={1}
+                          placeholder="No limit"
+                          value={maxBots ?? ""}
+                          onChange={(event) => setMaxWorkers("bot", parseOptional(event.target.value))}
+                        />
+                      </div>
+                    </div>
+                    <p className="hint mt-1.5">
+                      Humans: {maxHumans === null ? "no limit" : maxHumans === 0 ? "none" : `up to ${maxHumans}`} · Bots:{" "}
+                      {maxBots === null ? "no limit" : maxBots === 0 ? "none" : `up to ${maxBots}`}. Leave a box empty for no limit, 0 for none.
+                    </p>
+                  </fieldset>
+
+                  <details className="group rounded-lg border border-line bg-surface">
+                    <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-slate-800">
+                      Fine-tune the trade-off
+                      <span className="ml-2 text-xs font-normal text-slate-500">
+                        defaults: cost {OBJECTIVE_DEFAULT_WEIGHTS[objective].cost}, speed {OBJECTIVE_DEFAULT_WEIGHTS[objective].time}
+                      </span>
+                    </summary>
+                    <div className="grid gap-3 border-t border-line p-3 sm:grid-cols-2">
+                      <div>
+                        <label className="label" htmlFor="cost-weight">
+                          How much to avoid spending
+                        </label>
+                        <Input
+                          id="cost-weight"
+                          type="number"
+                          min={0}
+                          step={0.05}
+                          placeholder={`Default ${OBJECTIVE_DEFAULT_WEIGHTS[objective].cost}`}
+                          value={costWeight ?? ""}
+                          onChange={(event) => setCostWeight(parseOptional(event.target.value))}
+                        />
+                        <p className="hint">Each unit of cost costs this many score points. Higher means fewer hires.</p>
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="time-weight">
+                          How much to finish early
+                        </label>
+                        <Input
+                          id="time-weight"
+                          type="number"
+                          min={0}
+                          step={0.1}
+                          placeholder={`Default ${OBJECTIVE_DEFAULT_WEIGHTS[objective].time}`}
+                          value={timeWeight ?? ""}
+                          onChange={(event) => setTimeWeight(parseOptional(event.target.value))}
+                        />
+                        <p className="hint">Each hour until the last task ends costs this many score points. Higher means more hires.</p>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              ) : null}
 
               <Button
                 className="w-full md:col-span-2"
@@ -421,6 +441,7 @@ export function PlanningPage() {
         </div>
 
         <div className="min-w-0 space-y-4">
+          {result ? <VerdictStrip result={result} /> : null}
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <div>
@@ -429,9 +450,7 @@ export function PlanningPage() {
                   {tasks.length} tasks · {busyEvents.length} busy blocks · {breakMinutes} min gap · {OBJECTIVE_LABELS[objective]}
                 </CardDescription>
               </div>
-              <Badge tone={serviceMode === "mock" ? "amber" : "green"}>
-                {serviceMode === "mock" ? "Mock planner" : "C++ solver"}
-              </Badge>
+              {serviceMode === "mock" ? <Badge tone="amber">Mock planner</Badge> : null}
             </CardHeader>
             <GanttChart
               weekStart={weekStart}

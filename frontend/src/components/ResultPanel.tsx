@@ -1,8 +1,8 @@
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import type { PlanResult, SolverScheduledTask } from "../types/planner";
 import { Badge } from "./ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { AlertIcon, ClockIcon } from "./icons";
+import { AlertIcon } from "./icons";
 import { formatDuration, formatTime, parseDateOnly } from "../lib/dates";
 import { cn } from "../lib/utils";
 
@@ -18,6 +18,119 @@ const REASON_TEXT: Record<string, string> = {
   WINDOW_TOO_SMALL_IN_HORIZON: "Its window is shorter than its duration",
   MANDATORY_INFEASIBLE_ALL: "Infeasible because a mandatory task is missing",
 };
+
+type VerdictTone = "good" | "ok" | "warn" | "bad";
+
+const VERDICT_STYLE: Record<VerdictTone, string> = {
+  good: "border-emerald-300 bg-emerald-50 text-emerald-950",
+  ok: "border-brand-200 bg-brand-50 text-brand-900",
+  warn: "border-amber-300 bg-amber-50 text-amber-950",
+  bad: "border-rose-300 bg-rose-50 text-rose-950",
+};
+
+function describeVerdict(result: PlanResult): { tone: VerdictTone; title: string; detail: string } {
+  const dropped = result.unscheduled_tasks.filter((t) => t.mandatory).length;
+  if (result.best_effort) {
+    return {
+      tone: "warn",
+      title: "Not everything fits",
+      detail: `${dropped} mandatory task${dropped === 1 ? "" : "s"} could not be placed. This is the most valuable plan found.`,
+    };
+  }
+  if (result.status === "OPTIMAL") {
+    return { tone: "good", title: "Proven best plan", detail: "No better plan exists under your settings." };
+  }
+  if (result.status === "FEASIBLE") {
+    return {
+      tone: "ok",
+      title: "Valid plan, not proven best",
+      detail: "The solver ran out of time before it could prove nothing better exists. A better plan may exist.",
+    };
+  }
+  if (result.status === "TIMEOUT") {
+    return { tone: "bad", title: "No plan found in time", detail: "The time limit ran out before any valid plan was found." };
+  }
+  if (result.status === "INFEASIBLE") {
+    return { tone: "bad", title: "No plan can satisfy your mandatory tasks", detail: "Loosen a deadline, shorten a task or remove a busy block." };
+  }
+  return { tone: "bad", title: "The planner rejected the request", detail: result.errors[0] ?? "Fix the highlighted input and try again." };
+}
+
+/** Headline answer to "will my plan work, and can I trust it?" — shown right under Generate. */
+export function VerdictStrip({ result }: { result: PlanResult }) {
+  const verdict = describeVerdict(result);
+  const total = result.scheduled_tasks.length + result.unscheduled_tasks.length;
+  const hired = result.finish_minute !== undefined && (result.total_cost ?? 0) > 0;
+  const hasPlan = result.scheduled_tasks.length > 0;
+  return (
+    <section
+      aria-live="polite"
+      aria-label="Plan verdict"
+      className={cn("rounded-xl border p-4", VERDICT_STYLE[verdict.tone])}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 max-w-xl">
+          <p className="text-lg font-semibold leading-snug">{verdict.title}</p>
+          <p className="mt-0.5 text-sm opacity-90">{verdict.detail}</p>
+        </div>
+        {hasPlan ? (
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div>
+              <dt className="text-xs opacity-80">Tasks placed</dt>
+              <dd className="text-base font-semibold">
+                {result.scheduled_tasks.length} of {total}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs opacity-80">Mandatory</dt>
+              <dd className="text-base font-semibold">{result.mandatory_satisfied ? "All placed" : "Some missing"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs opacity-80">Independent check</dt>
+              <dd className="text-base font-semibold">{result.validator_passed ? "Passed" : "Failed"}</dd>
+            </div>
+            {result.finish_minute !== undefined ? (
+              <div>
+                <dt className="text-xs opacity-80">Everything done by</dt>
+                <dd className="text-base font-semibold">
+                  Day {Math.floor(result.finish_minute / 1440) + 1} {formatTime(result.finish_minute % 1440)}
+                </dd>
+              </div>
+            ) : null}
+            {result.break_minutes !== undefined ? (
+              <div>
+                <dt className="text-xs opacity-80">Rest kept between your tasks</dt>
+                <dd className="flex items-center gap-1.5 text-base font-semibold">
+                  <span aria-hidden className="inline-block h-3 w-6 rounded-sm bg-emerald-500" />
+                  {result.break_minutes} min
+                </dd>
+              </div>
+            ) : null}
+            {hired ? (
+              <div>
+                <dt className="text-xs opacity-80">Hiring cost</dt>
+                <dd className="text-base font-semibold">{(result.total_cost ?? 0).toFixed(2)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <span>
+          Solver status: <span className="font-semibold">{result.status}</span>
+        </span>
+        {result.warnings.length > 0 ? (
+          <span>
+            {result.warnings.length} warning{result.warnings.length === 1 ? "" : "s"}
+          </span>
+        ) : null}
+        <a href="#plan-result" className="ml-auto font-medium underline underline-offset-2">
+          See full result
+        </a>
+      </div>
+    </section>
+  );
+}
 
 interface ResultPanelProps {
   result: PlanResult;
@@ -100,7 +213,7 @@ export function ResultPanel({ result, serviceMode, selectedId, onSelectTask }: R
         </Card>
       ) : null}
 
-      <Card>
+      <Card id="plan-result" className="scroll-mt-16">
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div>
             <CardTitle>Plan result</CardTitle>
@@ -124,33 +237,44 @@ export function ResultPanel({ result, serviceMode, selectedId, onSelectTask }: R
           </Badge>
         </CardHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Score" value={result.score.toFixed(2)} />
-          <Stat label="Mandatory score" value={result.mandatory_score.toFixed(2)} />
-          <Stat label="Optional score" value={result.optional_score.toFixed(2)} />
-          <Stat label="Solver time" value={`${result.solver_runtime_ms} ms`} icon={<ClockIcon className="h-3.5 w-3.5" />} />
-        </div>
-
-        {result.finish_minute !== undefined ? (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Hiring cost" value={(result.total_cost ?? 0).toFixed(2)} />
-            <Stat label="Hired time" value={formatDuration(result.hired_minutes ?? 0)} />
-            <Stat
-              label="Hired team"
-              value={(() => {
-                const team = result.hired_workers ?? [];
-                const humans = team.filter((w) => w.type === "human").length;
-                const bots = team.length - humans;
-                return team.length ? `${humans} human${humans === 1 ? "" : "s"} · ${bots} bot${bots === 1 ? "" : "s"}` : "none";
-              })()}
-            />
-            <Stat
-              label="Everything done by"
-              value={result.scheduled_tasks.length ? `Day ${Math.floor(result.finish_minute / 1440) + 1} ${formatTime(result.finish_minute % 1440)}` : "—"}
-            />
-            <Stat label="Objective value" value={(result.objective_value ?? result.score).toFixed(2)} />
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-[auto_1fr]">
+          <div>
+            <p className="text-xs text-slate-500">Plan score</p>
+            <p className="text-3xl font-semibold tabular-nums text-slate-900">{result.score.toFixed(2)}</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Priority and length of every task placed. Higher is better.
+            </p>
           </div>
-        ) : null}
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+            <Fact label="From mandatory tasks" value={result.mandatory_score.toFixed(2)} />
+            <Fact label="From optional tasks" value={result.optional_score.toFixed(2)} />
+            <Fact label="Solved in" value={`${result.solver_runtime_ms} ms`} />
+            {result.finish_minute !== undefined ? (
+              <>
+                <Fact
+                  label="Everything done by"
+                  value={result.scheduled_tasks.length ? `Day ${Math.floor(result.finish_minute / 1440) + 1} ${formatTime(result.finish_minute % 1440)}` : "—"}
+                />
+                <Fact label="Hiring cost" value={(result.total_cost ?? 0).toFixed(2)} />
+                <Fact label="Hired time" value={formatDuration(result.hired_minutes ?? 0)} />
+                <Fact
+                  label="Hired team"
+                  value={(() => {
+                    const team = result.hired_workers ?? [];
+                    const humans = team.filter((w) => w.type === "human").length;
+                    const bots = team.length - humans;
+                    return team.length ? `${humans} human${humans === 1 ? "" : "s"} · ${bots} bot${bots === 1 ? "" : "s"}` : "none";
+                  })()}
+                />
+                <Fact
+                  label="Trade-off value"
+                  value={(result.objective_value ?? result.score).toFixed(2)}
+                  hint="Score minus the weighted cost and finish time; what the solver maximised."
+                />
+              </>
+            ) : null}
+          </dl>
+        </div>
 
         <div className="mt-4">
           <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
@@ -223,14 +347,18 @@ export function ResultPanel({ result, serviceMode, selectedId, onSelectTask }: R
             </ul>
           )}
           {result.diagnostics.length > 0 ? (
-            <div className="mt-3 border-t border-line pt-3">
-              <p className="label mb-1">Diagnostics</p>
-              <ul className="space-y-1 text-xs text-slate-500">
+            <details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer select-none text-sm font-medium text-slate-700">Solver details</summary>
+              <p className="mt-2 text-xs text-slate-500">
+                FEASIBLE means a valid plan was found but not proven best; OPTIMAL means nothing better exists. Branch &amp; Bound
+                searches for the best plan; ALNS improves it by repeatedly re-planning parts of it.
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-slate-600">
                 {result.diagnostics.map((line) => (
                   <li key={line}>• {line}</li>
                 ))}
               </ul>
-            </div>
+            </details>
           ) : null}
         </Card>
       </div>
@@ -289,14 +417,11 @@ const ScheduledRow = memo(function ScheduledRow({
   );
 });
 
-function Stat({ label, value, icon }: { label: string; value: string; icon?: ReactNode }) {
+function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg border border-line bg-mist p-3">
-      <p className="flex items-center gap-1 text-[11px] uppercase tracking-wide text-slate-500">
-        {icon}
-        {label}
-      </p>
-      <p className="mt-1 text-lg font-semibold text-slate-900">{value}</p>
+    <div title={hint}>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="text-base font-semibold tabular-nums text-slate-900">{value}</dd>
     </div>
   );
 }
