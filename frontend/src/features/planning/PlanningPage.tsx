@@ -57,6 +57,11 @@ export function PlanningPage() {
   const maxBots = usePlannerStore((state) => state.maxBots);
   const setMaxWorkers = usePlannerStore((state) => state.setMaxWorkers);
   const setThreshold = usePlannerStore((state) => state.setMandatoryPriorityThreshold);
+  const planStart = usePlannerStore((state) => state.planStart);
+  const setPlanStart = usePlannerStore((state) => state.setPlanStart);
+  const lockTask = usePlannerStore((state) => state.lockTask);
+  const unlockTask = usePlannerStore((state) => state.unlockTask);
+  const setTaskDone = usePlannerStore((state) => state.setTaskDone);
   const generateSchedule = usePlannerStore((state) => state.generateSchedule);
   const addBusyEvent = usePlannerStore((state) => state.addBusyEvent);
   const removeBusyEvent = usePlannerStore((state) => state.removeBusyEvent);
@@ -103,6 +108,7 @@ export function PlanningPage() {
   };
 
   const scheduled = result?.scheduled_tasks ?? [];
+  const lockedIds = useMemo(() => new Set(tasks.filter((t) => t.fixed_start).map((t) => t.id)), [tasks]);
 
   return (
     <div className="space-y-4">
@@ -132,6 +138,23 @@ export function PlanningPage() {
                   value={weekStart}
                   onChange={(event) => setWeekStart(event.target.value)}
                 />
+                <label className="label mt-3" htmlFor="plan-start">
+                  Plan from (optional)
+                </label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="plan-start"
+                    type="datetime-local"
+                    value={planStart ?? ""}
+                    onChange={(event) => setPlanStart(event.target.value || null)}
+                  />
+                  {planStart ? (
+                    <Button type="button" variant="secondary" onClick={() => setPlanStart(null)}>
+                      Clear
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="hint">Nothing is scheduled before this moment. Use it to re-plan the rest of the week.</p>
               </div>
 
               <div>
@@ -493,6 +516,10 @@ export function PlanningPage() {
               serviceMode={serviceMode}
               selectedId={selectedId}
               onSelectTask={setSelectedId}
+              explain={{ weekStart, tasks, busyEvents, scheduled, breakMinutes, planStart }}
+              lockedIds={lockedIds}
+              onToggleLock={(id) => (lockedIds.has(id) ? unlockTask(id) : lockTask(id))}
+              onDone={(id) => setTaskDone(id, true)}
             />
           ) : (
             <Card>

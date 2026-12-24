@@ -182,3 +182,13 @@ examples/          Sample input files
 - The Branch & Bound bound is loose, so large weeks are rarely proven optimal within the time limit.
 - Hired work ignores your busy events and gaps. Without team limits the number of individuals is unlimited.
 - Saved task sets live in the browser's local storage, not on a server.
+
+## Re-planning and explanations
+
+- **Lock** a placed task (padlock button in the Scheduled list) to pin it to its current slot, **Done** (check button) to
+  leave it out of the next plan, and set **Plan from** to treat everything before a moment as unavailable. Then generate
+  again: the solver keeps locked tasks exactly where they are (`fixed_start` per task, `plan_start` for the plan).
+- Click a placed task to see why it sits where it does; skipped tasks always say why (no free block that long, lower
+  value per hour, broken gap or deadline, and so on).
+- See [docs/bound-improvement.md](docs/bound-improvement.md) for the tighter optimality bound and
+  [docs/benchmark-cpsat.md](docs/benchmark-cpsat.md) for the comparison with CP-SAT.

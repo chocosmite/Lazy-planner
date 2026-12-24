@@ -6,7 +6,7 @@ import { Badge } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
 import { Dialog } from "../../components/ui/dialog";
 import { Input, Select } from "../../components/ui/fields";
-import { PlusIcon, TrashIcon, PencilIcon } from "../../components/icons";
+import { PlusIcon, TrashIcon, PencilIcon, CheckIcon, LockIcon } from "../../components/icons";
 import { SavedSetsCard } from "./SavedSetsCard";
 import { TaskForm, type TaskFormPayload } from "./TaskForm";
 import { formatDuration, formatShort } from "../../lib/dates";
@@ -20,6 +20,8 @@ export function TasksPage() {
   const updateTask = usePlannerStore((state) => state.updateTask);
   const deleteTask = usePlannerStore((state) => state.deleteTask);
   const clearTasks = usePlannerStore((state) => state.clearTasks);
+  const unlockTask = usePlannerStore((state) => state.unlockTask);
+  const setTaskDone = usePlannerStore((state) => state.setTaskDone);
   const weekStart = usePlannerStore((state) => state.weekStart);
 
   const [open, setOpen] = useState(false);
@@ -189,7 +191,9 @@ export function TasksPage() {
                     {task.description ? (
                       <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{task.description}</p>
                     ) : null}
-                    <p className="mt-0.5 text-[11px] text-slate-400">{task.id}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">{task.id}</p>
+                    {task.done ? <Badge tone="green">Done</Badge> : null}
+                    {task.fixed_start ? <Badge tone="brand">Locked {task.fixed_start.slice(5, 16).replace("T", " ")}</Badge> : null}
                   </td>
                   <td className="px-4 py-3">
                     <Badge tone={task.priority >= 4 ? "brand" : task.priority === 3 ? "violet" : "neutral"}>
@@ -220,6 +224,21 @@ export function TasksPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
+                      {task.fixed_start ? (
+                        <Button variant="ghost" size="icon" aria-label={`Unlock ${task.title}`} title="Unlock" onClick={() => unlockTask(task.id)}>
+                          <LockIcon className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`${task.done ? "Reopen" : "Mark done"} ${task.title}`}
+                        title={task.done ? "Reopen" : "Mark done"}
+                        aria-pressed={Boolean(task.done)}
+                        onClick={() => setTaskDone(task.id, !task.done)}
+                      >
+                        <CheckIcon className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" aria-label={`Edit ${task.title}`} onClick={() => openEdit(task)}>
                         <PencilIcon className="h-4 w-4" />
                       </Button>

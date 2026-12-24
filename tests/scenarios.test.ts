@@ -172,3 +172,58 @@ test("team limits: a smaller team never finishes sooner, and individuals never e
   const none = finish(0, 0);
   assert.ok(unlimited >= none - 1e-6, "hiring never hurts the objective when it is allowed");
 });
+
+// ---- re-planning (locks, done, plan from) and explanations ------------------------------------------------------------
+import { explainScheduled, explainUnscheduled, type ExplainContext } from "../frontend/src/lib/explain.ts";
+import type { Task, BusyEvent } from "../frontend/src/types/task.ts";
+
+function runRequest(request: Record<string, unknown>): Record<string, any> {
+  const res = spawnSync(exe, ["--compact"], { input: JSON.stringify({ ...request, time_limit_ms: 1500 }), encoding: "utf8", maxBuffer: 1 << 26 });
+  return JSON.parse(res.stdout);
+}
+const WEEK = "2026-12-07";
+const replanSettings = { mode: "normal" as const, breakMinutes: 10, threshold: 0, objective: "score" as const, costWeight: null, timeWeight: null, humanRate: 12, botRate: 4 };
+const mk = (id: string, minutes: number, priority: number, extra: Partial<Task> = {}): Task => ({
+  id, title: `Task ${id}`, duration_minutes: minutes, priority, mandatory: false, dependencies: [], ...extra,
+});
+const nights: BusyEvent[] = Array.from({ length: 7 }, (_, d) => ({
+  id: `n${d}`, title: "Night",
+  start: `2026-12-${String(7 + d).padStart(2, "0")}T00:00`, end: `2026-12-${String(7 + d).padStart(2, "0")}T08:00`,
+}));
+
+test("re-plan: a locked task keeps its slot, a done task disappears, plan_start blocks the past", () => {
+  const tasks = [mk("a", 60, 5), mk("b", 90, 4), mk("c", 45, 3, { dependencies: ["a"] }), mk("d", 30, 2)];
+  const first = runRequest(buildSolverRequest(tasks, nights, WEEK, replanSettings));
+  const a1 = first.scheduled_tasks.find((t: any) => t.id === "a");
+  assert.ok(a1);
+
+  // Lock "a" where it is, finish "d", and plan only from Wednesday 12:00.
+  const next = tasks.map((t) => (t.id === "a" ? { ...t, fixed_start: "2026-12-09T14:00" } : t.id === "d" ? { ...t, done: true } : t));
+  const second = runRequest(buildSolverRequest(next, nights, WEEK, { ...replanSettings, planStart: "2026-12-09T12:00" }));
+  assert.equal(second.validator_passed, true);
+  const a2 = second.scheduled_tasks.find((t: any) => t.id === "a");
+  assert.equal(a2.start, "2026-12-09T14:00");
+  assert.ok(!second.scheduled_tasks.some((t: any) => t.id === "d"), "a done task is not planned again");
+  for (const t of second.scheduled_tasks) assert.ok(t.start >= "2026-12-09T12:00", `${t.id} starts after the plan start`);
+  void a1;
+});
+
+test("re-plan: a done prerequisite no longer blocks its dependants", () => {
+  const tasks = [mk("p", 60, 5, { done: true }), mk("q", 60, 4, { dependencies: ["p"] })];
+  const res = runRequest(buildSolverRequest(tasks, nights, WEEK, replanSettings));
+  assert.notEqual(res.status, "INVALID_INPUT");
+  assert.ok(res.scheduled_tasks.some((t: any) => t.id === "q"));
+});
+
+test("explanations: every placed task and every skipped task gets a reason", () => {
+  // Far more work than the week holds, so some optional tasks are skipped.
+  const tasks = Array.from({ length: 30 }, (_, i) => mk(`t${i}`, 240, 1 + (i % 5)));
+  const res = runRequest(buildSolverRequest(tasks, nights, WEEK, replanSettings));
+  const ctx: ExplainContext = { weekStart: WEEK, tasks, busyEvents: nights, scheduled: res.scheduled_tasks, breakMinutes: 10 };
+  assert.ok(res.scheduled_tasks.length > 0 && res.unscheduled_tasks.length > 0);
+  for (const st of res.scheduled_tasks) assert.ok(explainScheduled(st, ctx).length > 10, `placed ${st.id} is explained`);
+  for (const u of res.unscheduled_tasks) {
+    const why = explainUnscheduled(u, ctx);
+    assert.ok(why && why.length > 10, `skipped ${u.id} is explained`);
+  }
+});

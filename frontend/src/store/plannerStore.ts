@@ -26,6 +26,8 @@ interface PlannerState {
   /** Most hired humans / bots working at the same time; null = no limit. */
   maxHumans: number | null;
   maxBots: number | null;
+  /** Nothing is scheduled before this moment (YYYY-MM-DDTHH:mm); null = plan the whole week. */
+  planStart: string | null;
   serviceMode: "mock" | "backend";
   result: PlanResult | null;
   solveStatus: SolveStatus;
@@ -57,6 +59,11 @@ interface PlannerState {
   /** Most hired individuals of this kind working at once; null = no limit. */
   setMaxWorkers: (worker: "human" | "bot", limit: number | null) => void;
   setMandatoryPriorityThreshold: (threshold: number) => void;
+  setPlanStart: (value: string | null) => void;
+  /** Pins a scheduled task of yours to its current slot so a re-plan keeps it there. */
+  lockTask: (id: string) => void;
+  unlockTask: (id: string) => void;
+  setTaskDone: (id: string, done: boolean) => void;
   clearResult: () => void;
   generateSchedule: () => Promise<void>;
 }
@@ -75,6 +82,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   botRate: DEFAULT_HIRE_RATES.bot,
   maxHumans: null,
   maxBots: null,
+  planStart: null,
   serviceMode: plannerService.mode,
   result: null,
   solveStatus: "idle",
@@ -220,6 +228,16 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
   setMandatoryPriorityThreshold: (threshold) =>
     set({ mandatoryPriorityThreshold: threshold, result: null }),
+  setPlanStart: (value) => set({ planStart: value || null, result: null }),
+  lockTask: (id) => {
+    const placed = get().result?.scheduled_tasks.find((t) => t.id === id);
+    if (!placed || (placed.worker && placed.worker !== "self")) return;
+    set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, fixed_start: placed.start } : t)) }));
+  },
+  unlockTask: (id) =>
+    set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, fixed_start: undefined } : t)) })),
+  setTaskDone: (id, done) =>
+    set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, done, fixed_start: done ? undefined : t.fixed_start } : t)), result: null })),
 
   addBusyEvent: (event) =>
     set((state) => ({ busyEvents: [...state.busyEvents, event], result: null })),
@@ -230,7 +248,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   generateSchedule: async () => {
     const { tasks, busyEvents, weekStart, mode, mandatoryPriorityThreshold } = get();
-    const { breakMinutes, objective, costWeight, timeWeight, humanRate, botRate, maxHumans, maxBots } = get();
+    const { breakMinutes, objective, costWeight, timeWeight, humanRate, botRate, maxHumans, maxBots, planStart } = get();
 
     const issues = validatePlannerInput(tasks, busyEvents, weekStart, mode);
     if (issues.length > 0) {
@@ -252,6 +270,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         botRate,
         maxHumans,
         maxBots,
+        planStart,
       });
       const result = await plannerService.solve(request);
       set({ result, solveStatus: "idle" });

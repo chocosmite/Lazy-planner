@@ -114,6 +114,7 @@ struct Task {
     std::vector<std::string> dependencies;
     bool hire_human = false;  // may be delegated to a hired human
     bool hire_bot = false;    // may be delegated to a bot
+    bool locked = false;      // pinned to its start time (fixed_start): mandatory, own time, cannot move
 };
 
 struct ProblemInput {

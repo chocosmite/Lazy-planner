@@ -17,6 +17,8 @@ export interface SolverRequest {
   hire_rates?: { human?: number; bot?: number };
   /** Most hired humans / bots working at once; missing or null = no limit, 0 = none. */
   hire_limits?: { human?: number | null; bot?: number | null };
+  /** Nothing is scheduled before this moment (re-planning from now). */
+  plan_start?: string;
   alns?: boolean;
   seed?: number;
   busy_events: { id: string; title?: string; start: string; end: string }[];
@@ -31,6 +33,8 @@ export interface SolverRequest {
     dependencies?: string[];
     /** Workers this task may be delegated to. */
     hire?: ("human" | "bot")[];
+    /** Pins the task to exactly this start on your own time (mandatory, cannot move). */
+    fixed_start?: string;
   }[];
 }
 

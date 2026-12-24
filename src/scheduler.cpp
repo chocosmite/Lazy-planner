@@ -224,7 +224,8 @@ SolverOutput Solver::solve(const ProblemInput& original) {
             st.score = ScoreEngine::task_score(t.priority, t.duration_minutes);
             // Relaxed mode: mandatory tasks are no longer hard, but each one is worth more than every optional task
             // together, so the search keeps as many of them as it can before it cares about anything else.
-            if (relax && t.mandatory) st.score += 1.0 + total_real_score;
+            // A locked task is pinned by the user, so it outranks every ordinary mandatory task.
+            if (relax && t.mandatory) st.score += (t.locked ? static_cast<double>(n + 1) : 1.0) * (1.0 + total_real_score);
             st.earliest_start = effective_es(t);
             st.deadline = effective_dl(t);
             st.required = t.mandatory && !relax;

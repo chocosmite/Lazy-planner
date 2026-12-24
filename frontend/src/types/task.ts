@@ -39,6 +39,10 @@ export interface Task {
   dependencies: string[];
   /** Workers this task may be delegated to; empty or missing means only you can do it. */
   hire?: HireWorker[];
+  /** Locked: pinned to exactly this start (YYYY-MM-DDTHH:mm) on your own time. */
+  fixed_start?: string;
+  /** Already done: left out of the next plan and no longer blocks its dependants. */
+  done?: boolean;
 }
 
 export interface BusyEvent {

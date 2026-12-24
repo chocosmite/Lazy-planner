@@ -276,6 +276,25 @@ bool InputParserAndValidator::parse_and_validate(const JsonValue& root,
         }
     }
 
+    // plan_start (optional): nothing can be scheduled before this moment (re-planning from "now").
+    if (const JsonValue* ps_v = root.find("plan_start")) {
+        if (!ps_v->is_null()) {
+            int ps_min = 0;
+            if (!ps_v->is_string() || !TimeEngine::parse_datetime_to_minutes(out.week_start, ps_v->as_string(), ps_min)) {
+                errors.push_back("'plan_start' must be a valid datetime string or null");
+            } else if (ps_min > 0) {
+                BusyEvent past;
+                past.id = "plan-start";
+                past.title = "Already past";
+                past.type = "past";
+                past.start = 0;
+                past.end = std::min(ps_min, HORIZON_MINUTES);
+                out.busy_events.push_back(std::move(past));
+                warnings.push_back("Planning starts at '" + ps_v->as_string() + "'; earlier time is treated as unavailable");
+            }
+        }
+    }
+
     // tasks (required)
     const JsonValue* tasks_val = root.find("tasks");
     if (!tasks_val || !tasks_val->is_array()) {
@@ -402,6 +421,28 @@ bool InputParserAndValidator::parse_and_validate(const JsonValue& root,
                         else if (w.is_string() && w.as_string() == "bot") t.hire_bot = true;
                         else errors.push_back(prefix + " ('" + t.id + "') 'hire' entries must be 'human' or 'bot'");
                     }
+                }
+            }
+        }
+
+        // fixed_start (optional): pin the task to exactly this start on the user's own time. It becomes mandatory with a
+        // window of exactly its duration, so every other rule (busy events, breaks, dependencies) still applies to it.
+        if (const JsonValue* fs_v = item.find("fixed_start")) {
+            if (!fs_v->is_null()) {
+                int fs_min = 0;
+                if (!fs_v->is_string() || !TimeEngine::parse_datetime_to_minutes(out.week_start, fs_v->as_string(), fs_min)) {
+                    errors.push_back(prefix + " ('" + t.id + "') 'fixed_start' must be a valid datetime string or null");
+                } else if (t.duration_minutes > 0) {
+                    if (t.earliest_start.has_value() && *t.earliest_start > fs_min)
+                        errors.push_back("Task '" + t.id + "' is locked before its earliest_start");
+                    if (t.deadline.has_value() && *t.deadline < fs_min + t.duration_minutes)
+                        errors.push_back("Task '" + t.id + "' is locked so that it ends after its deadline");
+                    t.earliest_start = fs_min;
+                    t.deadline = fs_min + t.duration_minutes;
+                    t.mandatory = true;
+                    t.locked = true;
+                    t.hire_human = false;
+                    t.hire_bot = false;
                 }
             }
         }

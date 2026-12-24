@@ -1233,6 +1233,36 @@ void test_gaps_spread_across_work_window() {
     ASSERT_EQ(c_start, 400);
 }
 
+void test_locked_tasks_and_plan_start() {
+    const std::string head = "{\"week_start\":\"2026-12-07\",\"mode\":\"normal\",\"plan_start\":\"2026-12-07T09:00\",\"busy_events\":[],\"tasks\":[";
+    // A locked task stays exactly where it was pinned, the others plan around it, and nothing starts before plan_start.
+    SolverOutput out = parse_and_solve(head +
+        "{\"id\":\"a\",\"duration_minutes\":60,\"priority\":5,\"fixed_start\":\"2026-12-07T10:00\"},"
+        "{\"id\":\"b\",\"duration_minutes\":60,\"priority\":3},"
+        "{\"id\":\"c\",\"duration_minutes\":60,\"priority\":2,\"mandatory\":true}]}");
+    ASSERT_TRUE(out.validator_passed);
+    ASSERT_TRUE(out.status != SolverStatus::InvalidInput);
+    int a_start = -1, first = 1 << 30;
+    for (const auto& t : out.scheduled_tasks) {
+        if (t.id == "a") a_start = t.start;
+        first = std::min(first, t.start);
+    }
+    ASSERT_EQ(a_start, 600);
+    ASSERT_TRUE(first >= 540);
+
+    // Two locked tasks that cannot coexist (no room for the break): the plan is reported as best-effort, not silent.
+    SolverOutput clash = parse_and_solve(head +
+        "{\"id\":\"x\",\"duration_minutes\":60,\"priority\":5,\"fixed_start\":\"2026-12-07T10:00\"},"
+        "{\"id\":\"y\",\"duration_minutes\":60,\"priority\":5,\"fixed_start\":\"2026-12-07T11:00\"}]}");
+    ASSERT_TRUE(clash.best_effort);
+    ASSERT_TRUE(!clash.mandatory_satisfied);
+
+    // A lock that contradicts the task's own deadline is rejected as invalid input.
+    SolverOutput bad = parse_and_solve(head +
+        "{\"id\":\"z\",\"duration_minutes\":60,\"priority\":5,\"deadline\":\"2026-12-07T10:30\",\"fixed_start\":\"2026-12-07T10:00\"}]}");
+    ASSERT_TRUE(bad.status == SolverStatus::InvalidInput);
+}
+
 void test_best_effort_plan_when_infeasible() {
     // Two mandatory 90-minute tasks and 100 free minutes: no schedule has both, so a best-effort plan is built.
     ProblemInput in;
@@ -1332,6 +1362,7 @@ int main() {
     run_test("Hiring search matches brute force (small)", test_hiring_search_vs_bruteforce_small);
     run_test("Dense week: objectives, hiring, custom gap, ALNS vs B&B", test_dense_week_objectives_hiring_alns);
     run_test("Gaps spread to fill each work window", test_gaps_spread_across_work_window);
+    run_test("Locked tasks stay put; plan_start blocks the past", test_locked_tasks_and_plan_start);
     run_test("Infeasible mandatory: best-effort plan with a warning", test_best_effort_plan_when_infeasible);
 
     std::cout << "\nSummary: " << (tests_run - tests_failed) << "/" << tests_run << " tests passed.\n";

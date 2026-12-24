@@ -2,7 +2,8 @@ import { memo } from "react";
 import type { PlanResult, SolverScheduledTask } from "../types/planner";
 import { Badge } from "./ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { AlertIcon } from "./icons";
+import { AlertIcon, CheckIcon, LockIcon } from "./icons";
+import { explainScheduled, explainUnscheduled, type ExplainContext } from "../lib/explain";
 import { formatDuration, formatTime, parseDateOnly } from "../lib/dates";
 import { cn } from "../lib/utils";
 
@@ -128,9 +129,15 @@ interface ResultPanelProps {
   serviceMode: "mock" | "backend";
   selectedId?: string | null;
   onSelectTask?: (id: string) => void;
+  /** Explanations need the inputs behind the plan. */
+  explain?: ExplainContext;
+  /** Ids of tasks pinned to their slot; the buttons are hidden when the handlers are missing. */
+  lockedIds?: Set<string>;
+  onToggleLock?: (id: string) => void;
+  onDone?: (id: string) => void;
 }
 
-export function ResultPanel({ result, serviceMode, selectedId, onSelectTask }: ResultPanelProps) {
+export function ResultPanel({ result, serviceMode, selectedId, onSelectTask, explain, lockedIds, onToggleLock, onDone }: ResultPanelProps) {
   const bestEffort = result.best_effort === true;
   // A best-effort plan is shown as a warning with its schedule; only a result with nothing to show is a hard failure.
   const failed =
@@ -305,7 +312,16 @@ export function ResultPanel({ result, serviceMode, selectedId, onSelectTask }: R
           ) : (
             <ul className="divide-y divide-line">
               {result.scheduled_tasks.map((task) => (
-                <ScheduledRow key={task.id} task={task} selected={selectedId === task.id} onSelect={onSelectTask} />
+                <ScheduledRow
+                  key={task.id}
+                  task={task}
+                  selected={selectedId === task.id}
+                  onSelect={onSelectTask}
+                  why={selectedId === task.id && explain ? explainScheduled(task, explain) : null}
+                  locked={lockedIds?.has(task.id) ?? false}
+                  onToggleLock={onToggleLock}
+                  onDone={onDone}
+                />
               ))}
             </ul>
           )}
@@ -333,6 +349,9 @@ export function ResultPanel({ result, serviceMode, selectedId, onSelectTask }: R
                     </Badge>
                     <span>{REASON_TEXT[task.reason] ?? task.reason}</span>
                   </span>
+                  {explain && explainUnscheduled(task, explain) ? (
+                    <span className="mt-1 block text-xs text-slate-600">{explainUnscheduled(task, explain)}</span>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -372,38 +391,74 @@ const ScheduledRow = memo(function ScheduledRow({
   task,
   selected,
   onSelect,
+  why,
+  locked,
+  onToggleLock,
+  onDone,
 }: {
   task: SolverScheduledTask;
   selected: boolean;
   onSelect?: (id: string) => void;
+  why: string | null;
+  locked: boolean;
+  onToggleLock?: (id: string) => void;
+  onDone?: (id: string) => void;
 }) {
+  const own = !task.worker || task.worker === "self";
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onSelect?.(task.id)}
-        className={cn(
-          "flex w-full items-center justify-between gap-3 py-2 text-left hover:bg-mist",
-          selected && "bg-brand-50",
-        )}
-      >
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-slate-800">{task.title ?? task.id}</span>
-          <span className="block text-xs text-slate-500">
-            {formatShortDay(task.start)} · {formatTime(startMinutes(task.start))}–{formatTime(endMinutes(task.end))}
+    <li className={cn(selected && "bg-brand-50")}>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onSelect?.(task.id)}
+          aria-pressed={selected}
+          className="flex min-w-0 flex-1 items-center justify-between gap-3 py-2 text-left hover:bg-mist"
+        >
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium text-slate-800">
+              {locked ? <LockIcon className="mr-1 inline h-3.5 w-3.5 text-brand-700" aria-label="Locked" /> : null}
+              {task.title ?? task.id}
+            </span>
+            <span className="block text-xs text-slate-500">
+              {formatShortDay(task.start)} · {formatTime(startMinutes(task.start))}–{formatTime(endMinutes(task.end))}
+            </span>
           </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          {task.worker && task.worker !== "self" ? (
-            <Badge tone={task.worker === "human" ? "green" : "brand"}>
-              {task.worker_id ?? task.worker} · {(task.cost ?? 0).toFixed(2)}
-            </Badge>
-          ) : null}
-          {task.mandatory ? <Badge tone="rose">mandatory</Badge> : null}
-          <Badge tone="neutral">P{task.priority}</Badge>
-          <span className="w-10 text-right text-xs text-slate-500">{task.score.toFixed(2)}</span>
-        </span>
-      </button>
+          <span className="flex shrink-0 items-center gap-1.5">
+            {!own ? (
+              <Badge tone={task.worker === "human" ? "green" : "brand"}>
+                {task.worker_id ?? task.worker} · {(task.cost ?? 0).toFixed(2)}
+              </Badge>
+            ) : null}
+            {task.mandatory ? <Badge tone="rose">mandatory</Badge> : null}
+            <Badge tone="neutral">P{task.priority}</Badge>
+            <span className="w-10 text-right text-xs text-slate-500">{task.score.toFixed(2)}</span>
+          </span>
+        </button>
+        {own && onToggleLock ? (
+          <button
+            type="button"
+            onClick={() => onToggleLock(task.id)}
+            aria-pressed={locked}
+            aria-label={`${locked ? "Unlock" : "Lock"} ${task.title ?? task.id} ${locked ? "so it can move" : "at this time"}`}
+            title={locked ? "Locked at this time. Click to unlock." : "Lock at this time for the next plan"}
+            className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-md border", locked ? "border-brand-400 bg-brand-100 text-brand-800" : "border-line text-slate-500 hover:bg-mist")}
+          >
+            <LockIcon className="h-4 w-4" />
+          </button>
+        ) : null}
+        {onDone ? (
+          <button
+            type="button"
+            onClick={() => onDone(task.id)}
+            aria-label={`Mark ${task.title ?? task.id} as done`}
+            title="Mark as done: left out of the next plan"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-line text-slate-500 hover:bg-mist"
+          >
+            <CheckIcon className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
+      {why ? <p className="pb-2 pr-2 text-xs text-slate-600">{why}</p> : null}
     </li>
   );
 });

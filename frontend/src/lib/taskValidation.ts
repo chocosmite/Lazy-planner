@@ -113,6 +113,8 @@ export interface PlanSettings {
   /** Most hired humans / bots working at once; null or missing = no limit. */
   maxHumans?: number | null;
   maxBots?: number | null;
+  /** Nothing is scheduled before this moment; null or missing = plan the whole week. */
+  planStart?: string | null;
 }
 
 export function buildSolverRequest(
@@ -122,6 +124,9 @@ export function buildSolverRequest(
   settings: PlanSettings,
 ): SolverRequest {
   const { mode, breakMinutes, threshold, objective, costWeight, timeWeight, humanRate, botRate } = settings;
+  // Finished tasks are left out and stop blocking whatever depended on them.
+  const doneIds = new Set(tasks.filter((t) => t.done).map((t) => t.id));
+  const open = tasks.filter((t) => !t.done);
   return {
     week_start: weekStart,
     mode,
@@ -134,8 +139,9 @@ export function buildSolverRequest(
     ...(settings.maxHumans != null || settings.maxBots != null
       ? { hire_limits: { human: settings.maxHumans ?? null, bot: settings.maxBots ?? null } }
       : {}),
+    ...(settings.planStart ? { plan_start: settings.planStart } : {}),
     busy_events: busyEvents.map((b) => ({ id: b.id, title: b.title, start: b.start, end: b.end })),
-    tasks: tasks.map((t) => ({
+    tasks: open.map((t) => ({
       id: t.id,
       title: t.title,
       duration_minutes: t.duration_minutes,
@@ -143,8 +149,9 @@ export function buildSolverRequest(
       mandatory: t.mandatory,
       ...(t.earliest_start ? { earliest_start: t.earliest_start } : {}),
       ...(t.deadline ? { deadline: t.deadline } : {}),
-      dependencies: [...t.dependencies],
+      dependencies: t.dependencies.filter((d) => !doneIds.has(d)),
       ...(t.hire && t.hire.length > 0 ? { hire: [...t.hire] } : {}),
+      ...(t.fixed_start ? { fixed_start: t.fixed_start } : {}),
     })),
   };
 }
