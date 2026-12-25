@@ -484,6 +484,7 @@ export function PlanningPage() {
               finishMinute={result?.finish_minute}
               selectedId={selectedId}
               onSelect={setSelectedId}
+              planStart={planStart}
             />
           </Card>
 

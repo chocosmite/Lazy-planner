@@ -1,8 +1,9 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { BusyEvent, Task } from "../types/task";
 import type { SolverScheduledTask } from "../types/planner";
 import { addDays, datetimeToMinutes, formatDuration, formatTime, parseDateOnly, toDateString } from "../lib/dates";
 import { cn } from "../lib/utils";
+import { explainScheduled } from "../lib/explain";
 
 const LABEL_W = 188;
 const ROW_H = 34;
@@ -49,6 +50,8 @@ interface GanttChartProps {
   finishMinute?: number;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  /** Planning start, only used to explain why a block sits where it does. */
+  planStart?: string | null;
 }
 
 const WHO_LABEL: Record<Who, string> = { self: "You", human: "Human", bot: "Bot" };
@@ -68,8 +71,32 @@ export function GanttChart({
   finishMinute,
   selectedId,
   onSelect,
+  planStart,
 }: GanttChartProps) {
   const [zoom, setZoom] = useState<ZoomId>("week");
+  // Hover card: the id is state (re-renders the card); the pointer position is written straight to the element.
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef({ x: 0, y: 0 });
+  const placeTip = () => {
+    const tip = tipRef.current;
+    if (!tip) return;
+    const margin = 12;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = pointer.current.x + 14;
+    let y = pointer.current.y + 16;
+    if (x + w > window.innerWidth - margin) x = Math.max(margin, pointer.current.x - w - 14);
+    if (y + h > window.innerHeight - margin) y = Math.max(margin, pointer.current.y - h - 12);
+    tip.style.transform = `translate(${x}px, ${y}px)`;
+  };
+  const onPointerMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    const el = (event.target as HTMLElement).closest<HTMLElement>("[data-task-id]");
+    pointer.current = { x: event.clientX, y: event.clientY };
+    const id = el?.dataset.taskId ?? null;
+    setHoverId((prev) => (prev === id ? prev : id));
+    placeTip();
+  };
+  useLayoutEffect(placeTip, [hoverId]);
   const ppm = ZOOMS.find((z) => z.id === zoom)?.ppm ?? 0.12;
   const trackW = DAYS * MINUTES_PER_DAY * ppm;
 
@@ -169,6 +196,12 @@ export function GanttChart({
 
   const selectedItem = selectedId ? itemById.get(selectedId) : undefined;
 
+  const hoverItem = hoverId ? itemById.get(hoverId) : undefined;
+  const hoverTask = hoverItem ? tasks.find((t) => t.id === hoverItem.task.id) : undefined;
+  const hoverDeps = hoverTask ? hoverTask.dependencies.map((d) => tasks.find((t) => t.id === d)?.title ?? d) : [];
+  const hoverWhy = hoverItem ? explainScheduled(hoverItem.task, { weekStart, tasks, busyEvents, scheduled, breakMinutes, planStart }) : null;
+  const dayLabel = (m: number) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][Math.min(6, Math.floor(m / MINUTES_PER_DAY))];
+
   const totals = useMemo(() => {
     let own = 0;
     let hired = 0;
@@ -207,7 +240,12 @@ export function GanttChart({
         </span>
       </div>
 
-      <div className="max-h-[520px] overflow-auto rounded-b-lg border-b border-line bg-surface" data-testid="gantt-scroll">
+      <div
+        className="max-h-[520px] overflow-auto rounded-b-lg border-b border-line bg-surface"
+        data-testid="gantt-scroll"
+        onMouseMove={onPointerMove}
+        onMouseLeave={() => setHoverId(null)}
+      >
         <div className="relative" style={{ width: LABEL_W + trackW }}>
           {/* Sticky time axis */}
           <div className="sticky top-0 z-30 flex border-b border-line bg-surface" style={{ height: HEADER_H }}>
@@ -361,6 +399,33 @@ export function GanttChart({
         </div>
       </div>
 
+      {hoverItem ? (
+        <div
+          ref={tipRef}
+          role="tooltip"
+          className="pointer-events-none fixed left-0 top-0 z-50 w-72 rounded-lg border border-line bg-surface p-3 text-xs text-slate-700 shadow-lg"
+          style={{ transform: "translate(-9999px, 0)" }}
+        >
+          <p className="text-sm font-semibold text-slate-900">
+            {hoverItem.task.mandatory ? "★ " : ""}
+            {hoverItem.task.title ?? hoverItem.task.id}
+          </p>
+          <p className="mt-0.5">
+            {dayLabel(hoverItem.start)} · {formatTime(hoverItem.start % MINUTES_PER_DAY)}–{formatTime(hoverItem.end % MINUTES_PER_DAY)} ·{" "}
+            {formatDuration(hoverItem.end - hoverItem.start)}
+          </p>
+          <p className="mt-1">
+            {hoverItem.who === "self"
+              ? "Done by you"
+              : `Done by ${hoverItem.task.worker_id ?? WHO_LABEL[hoverItem.who]} (cost ${(hoverItem.task.cost ?? 0).toFixed(2)})`}
+            {" · "}Priority {hoverItem.task.priority} · score {hoverItem.task.score.toFixed(2)}
+            {hoverItem.task.mandatory ? " · mandatory" : ""}
+          </p>
+          {hoverDeps.length > 0 ? <p className="mt-1">After: {hoverDeps.join(", ")}</p> : null}
+          {hoverWhy ? <p className="mt-2 border-t border-line pt-2 text-slate-600">{hoverWhy}</p> : null}
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-3 border-t border-line bg-mist px-3 py-2 text-xs text-slate-600">
         <Legend color="bg-rose-100 border-rose-300" label="Priority 5" />
         <Legend color="bg-brand-50 border-brand-300" label="Priority 4" />
@@ -443,9 +508,7 @@ const Bar = memo(function Bar({
         selected && "z-20 ring-2 ring-brand-500",
       )}
       style={{ left: LABEL_W + start * ppm, top: (ROW_H - BAR_H) / 2, width, height: BAR_H }}
-      title={`${label} · ${formatTime(start % MINUTES_PER_DAY)}–${formatTime(end % MINUTES_PER_DAY)} · ${WHO_LABEL[who]}${
-        task.cost ? ` · cost ${task.cost.toFixed(2)}` : ""
-      }`}
+      data-task-id={task.id}
     >
       {compact ? (width >= 64 ? label : null) : width >= 104 ? `${formatTime(start % MINUTES_PER_DAY)}–${formatTime(end % MINUTES_PER_DAY)}` : null}
     </button>
