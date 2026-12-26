@@ -5,6 +5,9 @@ import { SEED_MODE, SEED_WEEK_START, seedBusyEvents, seedTasks } from "../mocks/
 import type { PlanResult } from "../types/planner";
 import type { SavedData, SavedSet } from "../types/saves";
 import { builtinScenarios } from "../mocks/scenarios";
+import type { PlanSnapshot } from "../types/history";
+import { loadWorkspace, persistWorkspace, clearWorkspace } from "../lib/workspace";
+import { loadHistory, newSnapshotId, persistHistory, worthKeeping } from "../lib/history";
 import { cloneData, loadUserSaves, newSaveId, persistUserSaves } from "../lib/savedSets";
 import { DEFAULT_HIRE_RATES, MODE_BREAK_MINUTES, type BusyEvent, type Objective, type PlanningMode, type Task } from "../types/task";
 
@@ -35,6 +38,12 @@ interface PlannerState {
 
   /** User saves first, then the built-in test scenarios. */
   saves: SavedSet[];
+  /** Generated plans, newest first, kept in this browser. */
+  history: PlanSnapshot[];
+  deleteSnapshot: (id: string) => void;
+  clearHistory: () => void;
+  /** Puts a past plan's tasks and settings back into the planner (and shows its result). */
+  restoreSnapshot: (id: string) => boolean;
   loadSeed: () => void;
   saveCurrent: (name: string, description?: string) => SavedSet | null;
   loadSave: (id: string) => boolean;
@@ -68,23 +77,26 @@ interface PlannerState {
   generateSchedule: () => Promise<void>;
 }
 
+const restored = loadWorkspace();
+
 export const usePlannerStore = create<PlannerState>((set, get) => ({
-  tasks: seedTasks(),
-  busyEvents: seedBusyEvents(),
-  weekStart: SEED_WEEK_START,
-  mode: SEED_MODE,
-  mandatoryPriorityThreshold: 0,
-  breakMinutes: MODE_BREAK_MINUTES[SEED_MODE],
-  objective: "score",
-  costWeight: null,
-  timeWeight: null,
-  humanRate: DEFAULT_HIRE_RATES.human,
-  botRate: DEFAULT_HIRE_RATES.bot,
-  maxHumans: null,
-  maxBots: null,
-  planStart: null,
+  tasks: restored?.data.tasks ?? seedTasks(),
+  busyEvents: restored?.data.busyEvents ?? seedBusyEvents(),
+  weekStart: restored?.data.weekStart ?? SEED_WEEK_START,
+  mode: (restored?.data.mode ?? SEED_MODE) as PlanningMode,
+  mandatoryPriorityThreshold: restored?.data.mandatoryPriorityThreshold ?? 0,
+  breakMinutes: restored?.data.breakMinutes ?? MODE_BREAK_MINUTES[SEED_MODE],
+  objective: restored?.data.objective ?? "score",
+  costWeight: restored?.data.costWeight ?? null,
+  timeWeight: restored?.data.timeWeight ?? null,
+  humanRate: restored?.data.humanRate ?? DEFAULT_HIRE_RATES.human,
+  botRate: restored?.data.botRate ?? DEFAULT_HIRE_RATES.bot,
+  maxHumans: restored?.data.maxHumans ?? null,
+  maxBots: restored?.data.maxBots ?? null,
+  planStart: restored?.planStart ?? null,
   serviceMode: plannerService.mode,
-  result: null,
+  history: loadHistory(),
+  result: restored?.result ?? null,
   solveStatus: "idle",
   error: null,
   saves: [...loadUserSaves(), ...builtinScenarios()],
@@ -170,6 +182,29 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     const saves = state.saves.map((s) => (s.id === id ? { ...s, name: trimmed.slice(0, 80) } : s));
     persistUserSaves(saves);
     set({ saves });
+  },
+
+  deleteSnapshot: (id) => {
+    const history = persistHistory(get().history.filter((s) => s.id !== id));
+    set({ history });
+  },
+
+  clearHistory: () => set({ history: persistHistory([]) }),
+
+  restoreSnapshot: (id) => {
+    const found = get().history.find((s) => s.id === id);
+    if (!found) return false;
+    const data = cloneData(found.data);
+    set({
+      ...data,
+      maxHumans: data.maxHumans ?? null,
+      maxBots: data.maxBots ?? null,
+      planStart: found.planStart,
+      result: JSON.parse(JSON.stringify(found.result)),
+      solveStatus: "idle",
+      error: null,
+    });
+    return true;
   },
 
   loadSeed: () =>
@@ -273,7 +308,22 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         planStart,
       });
       const result = await plannerService.solve(request);
-      set({ result, solveStatus: "idle" });
+      const state = get();
+      let history = state.history;
+      if (worthKeeping(result)) {
+        const snapshot: PlanSnapshot = {
+          id: newSnapshotId(),
+          createdAt: new Date().toISOString(),
+          planStart,
+          data: cloneData({
+            tasks, busyEvents, weekStart, mode, breakMinutes, mandatoryPriorityThreshold, objective,
+            costWeight, timeWeight, humanRate, botRate, maxHumans, maxBots,
+          }),
+          result: JSON.parse(JSON.stringify(result)),
+        };
+        history = persistHistory([snapshot, ...history]);
+      }
+      set({ result, solveStatus: "idle", history });
     } catch (caught) {
       const message =
         typeof caught === "object" && caught !== null && "message" in caught && typeof caught.message === "string"
@@ -284,3 +334,36 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     }
   },
 }));
+
+// Autosave: whatever the user is working on survives a reload. Writes are batched so typing does not hammer storage.
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+usePlannerStore.subscribe((state) => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    persistWorkspace({
+      data: cloneData({
+        tasks: state.tasks,
+        busyEvents: state.busyEvents,
+        weekStart: state.weekStart,
+        mode: state.mode,
+        breakMinutes: state.breakMinutes,
+        mandatoryPriorityThreshold: state.mandatoryPriorityThreshold,
+        objective: state.objective,
+        costWeight: state.costWeight,
+        timeWeight: state.timeWeight,
+        humanRate: state.humanRate,
+        botRate: state.botRate,
+        maxHumans: state.maxHumans,
+        maxBots: state.maxBots,
+      }),
+      planStart: state.planStart,
+      result: state.result,
+    });
+  }, 400);
+});
+
+/** Forgets the autosaved workspace (used by "Start fresh"). */
+export function discardAutosave(): void {
+  clearTimeout(saveTimer);
+  clearWorkspace();
+}

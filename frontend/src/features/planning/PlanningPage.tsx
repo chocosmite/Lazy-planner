@@ -13,7 +13,7 @@ import {
   type PlanningMode,
 } from "../../types/task";
 import { validatePlannerInput } from "../../lib/taskValidation";
-import { formatShort } from "../../lib/dates";
+import { addDays, formatShort, todayString } from "../../lib/dates";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
@@ -60,6 +60,7 @@ export function PlanningPage() {
   const setMaxWorkers = usePlannerStore((state) => state.setMaxWorkers);
   const setThreshold = usePlannerStore((state) => state.setMandatoryPriorityThreshold);
   const planStart = usePlannerStore((state) => state.planStart);
+  const loadSeed = usePlannerStore((state) => state.loadSeed);
   const setPlanStart = usePlannerStore((state) => state.setPlanStart);
   const lockTask = usePlannerStore((state) => state.lockTask);
   const unlockTask = usePlannerStore((state) => state.unlockTask);
@@ -145,6 +146,14 @@ export function PlanningPage() {
         <p className="mt-1 text-sm text-slate-500">
           Choose the week and mode, keep busy events fixed, then generate a schedule.
         </p>
+        {addDays(weekStart, 7) <= todayString() ? (
+          <p className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            This saved week is already over.
+            <Button type="button" variant="secondary" onClick={() => loadSeed()}>
+              Start a fresh week from tomorrow
+            </Button>
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-4">

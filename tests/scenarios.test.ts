@@ -253,3 +253,59 @@ test("weekly busy events follow the real weekday of each date, including overnig
   assert.notEqual(res.status, "INVALID_INPUT");
   assert.equal(res.validator_passed, true);
 });
+
+// ---- autosave and plan history ---------------------------------------------------------------------------------------
+import { loadWorkspace, persistWorkspace } from "../frontend/src/lib/workspace.ts";
+import { loadHistory, persistHistory, compareSnapshots, MAX_SNAPSHOTS } from "../frontend/src/lib/history.ts";
+
+function memoryStorage(limit = Infinity) {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if ([...m.entries()].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0) + v.length > limit) throw new Error("quota");
+      m.set(k, v);
+    },
+    removeItem: (k: string) => void m.delete(k),
+  };
+}
+
+function snapshotOf(i: number) {
+  const data = { tasks: [mk("a", 60, 3)], busyEvents: [], weekStart: WEEK, mode: "normal" as const, breakMinutes: 10, mandatoryPriorityThreshold: 0, objective: "score" as const, costWeight: null, timeWeight: null, humanRate: 12, botRate: 4 };
+  const result = runRequest(buildSolverRequest(data.tasks, [], WEEK, replanSettings)) as any;
+  return { id: `s${i}`, createdAt: new Date(2026, 11, 20, 10, i).toISOString(), planStart: null, data, result };
+}
+
+test("autosave: the workspace survives a round trip and rejects garbage", () => {
+  const storage = memoryStorage();
+  assert.equal(loadWorkspace(storage), null);
+  const s = snapshotOf(0);
+  assert.equal(persistWorkspace({ data: s.data, planStart: "2026-12-08T09:00", result: s.result }, storage), true);
+  const back = loadWorkspace(storage)!;
+  assert.equal(back.planStart, "2026-12-08T09:00");
+  assert.equal(back.data.tasks[0].id, "a");
+  assert.equal(back.result?.scheduled_tasks.length, 1);
+  storage.setItem("lazy-planner.workspace.v1", "{not json");
+  assert.equal(loadWorkspace(storage), null);
+  storage.setItem("lazy-planner.workspace.v1", JSON.stringify({ data: { tasks: "x" } }));
+  assert.equal(loadWorkspace(storage), null);
+});
+
+test("history: newest first, capped, skips corrupt entries, survives a full quota, compares plans", () => {
+  const storage = memoryStorage();
+  const many = Array.from({ length: MAX_SNAPSHOTS + 5 }, (_, i) => snapshotOf(i));
+  const kept = persistHistory(many, storage);
+  assert.equal(kept.length, MAX_SNAPSHOTS);
+  assert.equal(loadHistory(storage).length, MAX_SNAPSHOTS);
+
+  storage.setItem("lazy-planner.history.v1", JSON.stringify([many[0], { id: "bad" }, 7]));
+  assert.equal(loadHistory(storage).length, 1);
+
+  const tiny = memoryStorage(JSON.stringify(many[0]).length * 3);
+  const fitted = persistHistory(many.slice(0, 10), tiny);
+  assert.ok(fitted.length >= 1 && fitted.length <= 3, `kept ${fitted.length} within the quota`);
+  assert.equal(fitted[0].id, "s0", "the newest plan is the one that is kept");
+
+  const better = { ...many[1], result: { ...many[1].result, score: many[1].result.score + 5 } };
+  assert.equal(compareSnapshots(better, many[1]).score, 5);
+});

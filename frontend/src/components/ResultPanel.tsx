@@ -58,7 +58,7 @@ function describeVerdict(result: PlanResult): { tone: VerdictTone; title: string
 }
 
 /** Headline answer to "will my plan work, and can I trust it?" — shown right under Generate. */
-export function VerdictStrip({ result }: { result: PlanResult }) {
+export function VerdictStrip({ result, showLink = true }: { result: PlanResult; showLink?: boolean }) {
   const verdict = describeVerdict(result);
   const total = result.scheduled_tasks.length + result.unscheduled_tasks.length;
   const hired = result.finish_minute !== undefined && (result.total_cost ?? 0) > 0;
@@ -116,9 +116,11 @@ export function VerdictStrip({ result }: { result: PlanResult }) {
             {result.warnings.length} warning{result.warnings.length === 1 ? "" : "s"}
           </span>
         ) : null}
-        <a href="#plan-result" className="ml-auto font-medium underline underline-offset-2">
-          See full result
-        </a>
+        {showLink ? (
+          <a href="#plan-result" className="ml-auto font-medium underline underline-offset-2">
+            See full result
+          </a>
+        ) : null}
       </div>
     </section>
   );

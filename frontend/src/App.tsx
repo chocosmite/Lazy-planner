@@ -7,6 +7,7 @@ import { Dashboard } from "./features/dashboard/Dashboard";
 // the form/validation libraries, so neither is downloaded until the user opens that page.
 const TasksPage = lazy(() => import("./features/tasks/TasksPage").then((m) => ({ default: m.TasksPage })));
 const PlanningPage = lazy(() => import("./features/planning/PlanningPage").then((m) => ({ default: m.PlanningPage })));
+const HistoryPage = lazy(() => import("./features/history/HistoryPage").then((m) => ({ default: m.HistoryPage })));
 const Analytics = lazy(() => import("./features/analytics/Analytics").then((m) => ({ default: m.Analytics })));
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="plan" element={<PlanningPage />} />
+          <Route path="history" element={<HistoryPage />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
