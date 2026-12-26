@@ -16,6 +16,22 @@ export function toDateString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** The day after today (local clock): the planning window opens here. */
+export function tomorrowString(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return toDateString(d);
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** Weekday name of the day that is `minutes` after the start of the plan (which may begin on any weekday). */
+export function weekdayAt(weekStart: string, minutes: number): string {
+  const d = parseDateOnly(weekStart);
+  d.setDate(d.getDate() + Math.min(6, Math.max(0, Math.floor(minutes / MINUTES_PER_DAY))));
+  return WEEKDAYS[d.getDay()];
+}
+
 export function todayString(): string {
   return toDateString(new Date());
 }
@@ -101,5 +117,5 @@ export function todayIsoDate(): string {
 export function isWeekStartValid(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = parseDateOnly(value);
-  return toDateString(d) === value && d.getDay() !== 0;
+  return toDateString(d) === value;
 }

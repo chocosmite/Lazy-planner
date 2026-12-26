@@ -1,3 +1,4 @@
+import { expandBusyEvents } from "./recurrence";
 import type { BusyEvent, Objective, PlanningMode, Task } from "../types/task";
 import type { SolverRequest } from "../types/planner";
 
@@ -84,7 +85,7 @@ export function validatePlannerInput(
     issues.push({ message: "Task ids must be unique." });
   }
 
-  for (const busy of busyEvents) {
+  for (const busy of expandBusyEvents(busyEvents, weekStart)) {
     const start = toMinutes(weekStart, busy.start);
     const end = toMinutes(weekStart, busy.end);
     if (start === null || end === null) {
@@ -140,7 +141,7 @@ export function buildSolverRequest(
       ? { hire_limits: { human: settings.maxHumans ?? null, bot: settings.maxBots ?? null } }
       : {}),
     ...(settings.planStart ? { plan_start: settings.planStart } : {}),
-    busy_events: busyEvents.map((b) => ({ id: b.id, title: b.title, start: b.start, end: b.end })),
+    busy_events: expandBusyEvents(busyEvents, weekStart).map((b) => ({ id: b.id, title: b.title, start: b.start, end: b.end })),
     tasks: open.map((t) => ({
       id: t.id,
       title: t.title,

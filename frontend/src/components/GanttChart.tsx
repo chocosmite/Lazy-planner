@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { BusyEvent, Task } from "../types/task";
 import type { SolverScheduledTask } from "../types/planner";
-import { addDays, datetimeToMinutes, formatDuration, formatTime, parseDateOnly, toDateString } from "../lib/dates";
+import { addDays, datetimeToMinutes, formatDuration, formatTime, parseDateOnly, toDateString, weekdayAt } from "../lib/dates";
 import { cn } from "../lib/utils";
 import { explainScheduled } from "../lib/explain";
 
@@ -200,7 +200,7 @@ export function GanttChart({
   const hoverTask = hoverItem ? tasks.find((t) => t.id === hoverItem.task.id) : undefined;
   const hoverDeps = hoverTask ? hoverTask.dependencies.map((d) => tasks.find((t) => t.id === d)?.title ?? d) : [];
   const hoverWhy = hoverItem ? explainScheduled(hoverItem.task, { weekStart, tasks, busyEvents, scheduled, breakMinutes, planStart }) : null;
-  const dayLabel = (m: number) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][Math.min(6, Math.floor(m / MINUTES_PER_DAY))];
+  const dayLabel = (m: number) => weekdayAt(weekStart, m);
 
   const totals = useMemo(() => {
     let own = 0;

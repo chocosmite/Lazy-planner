@@ -1,6 +1,6 @@
 import type { BusyEvent, Task } from "../types/task";
 import type { SolverScheduledTask, SolverUnscheduledTask } from "../types/planner";
-import { datetimeToMinutes, formatDuration, formatTime } from "./dates";
+import { datetimeToMinutes, formatDuration, formatTime, weekdayAt } from "./dates";
 
 /** Everything needed to say, in plain words, why the solver placed or skipped a task. */
 export interface ExplainContext {
@@ -14,7 +14,6 @@ export interface ExplainContext {
 
 const HORIZON = 7 * 1440;
 const mins = (weekStart: string, value: string): number => datetimeToMinutes(weekStart, value) ?? 0;
-const clock = (m: number): string => `${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][Math.min(6, Math.floor(m / 1440))]} ${formatTime(m % 1440)}`;
 const taskScore = (t: { priority: number; duration_minutes: number }): number => t.priority * Math.sqrt(t.duration_minutes / 30);
 
 function titleOf(tasks: Task[], id: string): string {
@@ -42,6 +41,7 @@ export function freeBlocks(ctx: ExplainContext): { start: number; end: number }[
 }
 
 export function explainScheduled(st: SolverScheduledTask, ctx: ExplainContext): string {
+  const clock = (m: number): string => `${weekdayAt(ctx.weekStart, m)} ${formatTime(m % 1440)}`;
   const task = ctx.tasks.find((t) => t.id === st.id);
   const start = mins(ctx.weekStart, st.start);
   const end = mins(ctx.weekStart, st.end);

@@ -48,8 +48,11 @@ export interface Task {
 export interface BusyEvent {
   id: string;
   title: string;
+  /** For a weekly event these are placeholders; the real times come from `repeat`. */
   start: string;
   end: string;
+  /** Weekly event: repeats on these weekdays (0 = Monday ... 6 = Sunday) at these local times (HH:mm). */
+  repeat?: { days: number[]; start: string; end: string };
 }
 
 export interface PlanningConfig {

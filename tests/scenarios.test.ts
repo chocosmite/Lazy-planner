@@ -227,3 +227,29 @@ test("explanations: every placed task and every skipped task gets a reason", () 
     assert.ok(why && why.length > 10, `skipped ${u.id} is explained`);
   }
 });
+
+// ---- weekly (weekday-based) busy events -----------------------------------------------------------------------------
+import { expandBusyEvents } from "../frontend/src/lib/recurrence.ts";
+
+test("weekly busy events follow the real weekday of each date, including overnight and clipping", () => {
+  // 2026-12-27 is a Sunday; the window runs Sun 27 Dec .. Sat 2 Jan.
+  const start = "2026-12-27";
+  const office = { id: "o", title: "Office", start: "", end: "", repeat: { days: [0, 1, 2, 3, 4], start: "09:00", end: "17:00" } };
+  const out = expandBusyEvents([office], start);
+  assert.equal(out.length, 5, "Mon-Fri inside a Sun-Sat window");
+  assert.equal(out[0].start, "2026-12-28T09:00");
+  assert.ok(out.every((e) => e.end.endsWith("T17:00")));
+
+  const night = { id: "n", title: "Sleep", start: "", end: "", repeat: { days: [0, 1, 2, 3, 4, 5, 6], start: "22:00", end: "08:00" } };
+  const nights = expandBusyEvents([night], start);
+  assert.equal(nights[0].start, "2026-12-27T00:00", "the night before the window is clipped to its start");
+  assert.equal(nights[0].end, "2026-12-27T08:00");
+  assert.equal(nights[nights.length - 1].end, "2027-01-03T00:00", "the last night is clipped to the window end");
+
+  const oneOff = { id: "x", title: "Dentist", start: "2026-12-30T10:00", end: "2026-12-30T11:00" };
+  assert.deepEqual(expandBusyEvents([oneOff], start), [oneOff]);
+
+  const res = runRequest(buildSolverRequest([mk("a", 60, 3)], [office, night], start, replanSettings));
+  assert.notEqual(res.status, "INVALID_INPUT");
+  assert.equal(res.validator_passed, true);
+});

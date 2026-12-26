@@ -70,18 +70,9 @@ export function Layout() {
             {formatShort(weekStart)} — {formatShort(addDays(weekStart, 6))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5 text-xs font-medium",
-                serviceMode === "mock"
-                  ? "bg-amber-50 text-amber-800"
-                  : "bg-emerald-50 text-emerald-700",
-              )}
-            >
-              {serviceMode === "mock" ? "MOCK planner" : "C++ solver"}
-            </span>
-          </div>
+          {serviceMode === "mock" ? (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">MOCK planner</span>
+          ) : null}
         </header>
 
         <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pb-6">

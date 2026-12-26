@@ -1,3 +1,4 @@
+import { tomorrowString, weekdayAt } from "../lib/dates";
 import type { BusyEvent, HireWorker, PlanningMode, Task } from "../types/task";
 
 /**
@@ -12,12 +13,12 @@ import type { BusyEvent, HireWorker, PlanningMode, Task } from "../types/task";
  * this a good scenario for comparing modes.
  */
 
-export const SEED_WEEK_START = "2026-12-07";
+/** The planning window opens tomorrow, by the real clock, and runs seven days. */
+export const SEED_WEEK_START = tomorrowString();
 export const SEED_MODE: PlanningMode = "tryhard";
 
 export const HIRE_PATTERNS: HireWorker[][] = [[], ["human"], ["bot"], ["human", "bot"]];
 
-const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Varied durations per day (minutes). Each day sums to 780, leaving ~30 blank minutes after 6 breaks of 5. */
 const DAY_DURATIONS: number[][] = [
   [150, 45, 120, 90, 60, 180, 135],
@@ -49,7 +50,7 @@ export function seedTasks(): Task[] {
       if (slot === 6) dependencies.push(`t${firstId + 4}`, `t${firstId + 5}`);
       tasks.push({
         id: `t${id}`,
-        title: `${DAY_NAMES[day]} task ${slot + 1}`,
+        title: `${weekdayAt(SEED_WEEK_START, day * 1440)} task ${slot + 1}`,
         duration_minutes: duration,
         priority: 1 + (id % 5),
         mandatory: id % 11 === 0,

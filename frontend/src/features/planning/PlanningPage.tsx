@@ -1,3 +1,5 @@
+import { expandBusyEvents, describeDays, WEEKDAY_NAMES, WEEKDAYS_ONLY, WEEKEND_ONLY, EVERY_DAY } from "../../lib/recurrence";
+import { cn } from "../../lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { usePlannerStore } from "../../store/plannerStore";
 import {
@@ -71,6 +73,12 @@ export function PlanningPage() {
   const [busyStart, setBusyStart] = useState("");
   const [busyEnd, setBusyEnd] = useState("");
   const [busyError, setBusyError] = useState<string | null>(null);
+  // Weekly events: pick weekdays and a time range instead of a calendar date.
+  const [busyWeekly, setBusyWeekly] = useState(false);
+  const [busyDays, setBusyDays] = useState<number[]>(WEEKDAYS_ONLY);
+  const [busyFrom, setBusyFrom] = useState("09:00");
+  const [busyTo, setBusyTo] = useState("17:00");
+  const plannedBusy = useMemo(() => expandBusyEvents(busyEvents, weekStart), [busyEvents, weekStart]);
 
   const issues = useMemo(
     () => validatePlannerInput(tasks, busyEvents, weekStart, mode),
@@ -85,6 +93,26 @@ export function PlanningPage() {
     event.preventDefault();
     if (!busyTitle.trim()) {
       setBusyError("Give the busy event a title.");
+      return;
+    }
+    if (busyWeekly) {
+      if (busyDays.length === 0) {
+        setBusyError("Pick at least one weekday.");
+        return;
+      }
+      if (!busyFrom || !busyTo || busyFrom === busyTo) {
+        setBusyError("Give a start and an end time that differ.");
+        return;
+      }
+      addBusyEvent({
+        id: `busy-${Date.now().toString(36)}`,
+        title: busyTitle.trim(),
+        start: `${weekStart}T${busyFrom}`,
+        end: `${weekStart}T${busyTo}`,
+        repeat: { days: [...busyDays].sort((a, b) => a - b), start: busyFrom, end: busyTo },
+      });
+      setBusyTitle("");
+      setBusyError(null);
       return;
     }
     if (!busyStart || !busyEnd) {
@@ -130,7 +158,7 @@ export function PlanningPage() {
             <div className="grid items-start gap-4 md:grid-cols-2">
               <div>
                 <label className="label" htmlFor="week-start">
-                  Week start (Monday)
+                  Planning starts (7 days)
                 </label>
                 <Input
                   id="week-start"
@@ -393,7 +421,7 @@ export function PlanningPage() {
             </CardHeader>
 
             {busyEvents.length === 0 ? (
-              <p className="py-2 text-sm text-slate-500">No busy events this week.</p>
+              <p className="py-2 text-sm text-slate-500">No busy events yet.</p>
             ) : (
               <ul className="max-h-52 divide-y divide-line overflow-y-auto pr-1">
                 {busyEvents.map((event) => (
@@ -401,8 +429,9 @@ export function PlanningPage() {
                     <span className="min-w-0">
                       <span className="block truncate text-sm text-slate-800">{event.title}</span>
                       <span className="block text-xs text-slate-500">
-                        {formatShort(event.start.slice(0, 10))} · {event.start.slice(11)}–
-                        {event.end.slice(11)}
+                        {event.repeat
+                          ? `${describeDays(event.repeat.days)} · ${event.repeat.start}–${event.repeat.end}`
+                          : `${formatShort(event.start.slice(0, 10))} · ${event.start.slice(11)}–${event.end.slice(11)}`}
                       </span>
                     </span>
                     <button
@@ -430,7 +459,62 @@ export function PlanningPage() {
                   onChange={(event) => setBusyTitle(event.target.value)}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div role="group" aria-label="When it happens" className="flex gap-1 rounded-md bg-mist p-0.5 text-xs">
+                {[
+                  { weekly: false, label: "On a date" },
+                  { weekly: true, label: "Every week" },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    aria-pressed={busyWeekly === opt.weekly}
+                    onClick={() => setBusyWeekly(opt.weekly)}
+                    className={cn(
+                      "flex-1 rounded px-2 py-1.5 font-medium",
+                      busyWeekly === opt.weekly ? "bg-surface text-brand-800 shadow-sm" : "text-slate-600",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {busyWeekly ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1" role="group" aria-label="Weekdays">
+                    {WEEKDAY_NAMES.map((name, day) => (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={busyDays.includes(day)}
+                        onClick={() => setBusyDays((d) => (d.includes(day) ? d.filter((x) => x !== day) : [...d, day]))}
+                        className={cn(
+                          "h-9 min-w-[2.6rem] rounded-md border px-2 text-xs font-medium",
+                          busyDays.includes(day) ? "border-brand-400 bg-brand-100 text-brand-800" : "border-line text-slate-600 hover:bg-mist",
+                        )}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-3 text-xs">
+                    <button type="button" className="text-brand-700 underline" onClick={() => setBusyDays(WEEKDAYS_ONLY)}>Weekdays</button>
+                    <button type="button" className="text-brand-700 underline" onClick={() => setBusyDays(WEEKEND_ONLY)}>Weekend</button>
+                    <button type="button" className="text-brand-700 underline" onClick={() => setBusyDays(EVERY_DAY)}>Every day</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label" htmlFor="busy-from">From</label>
+                      <Input id="busy-from" type="time" value={busyFrom} onChange={(e) => setBusyFrom(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="busy-to">To</label>
+                      <Input id="busy-to" type="time" value={busyTo} onChange={(e) => setBusyTo(e.target.value)} />
+                    </div>
+                  </div>
+                  <p className="hint">If it ends before it starts, it runs overnight (22:00 to 08:00).</p>
+                </div>
+              ) : null}
+              <div className={cn("grid grid-cols-2 gap-2", busyWeekly && "hidden")}>
                 <div>
                   <label className="label" htmlFor="busy-start">
                     Start
@@ -470,14 +554,14 @@ export function PlanningPage() {
               <div>
                 <CardTitle>Schedule (Gantt)</CardTitle>
                 <CardDescription>
-                  {tasks.length} tasks · {busyEvents.length} busy blocks · {breakMinutes} min gap · {OBJECTIVE_LABELS[objective]}
+                  {tasks.length} tasks · {plannedBusy.length} busy blocks · {breakMinutes} min gap · {OBJECTIVE_LABELS[objective]}
                 </CardDescription>
               </div>
               {serviceMode === "mock" ? <Badge tone="amber">Mock planner</Badge> : null}
             </CardHeader>
             <GanttChart
               weekStart={weekStart}
-              busyEvents={busyEvents}
+              busyEvents={plannedBusy}
               scheduled={scheduled}
               tasks={tasks}
               breakMinutes={breakMinutes}
@@ -517,7 +601,7 @@ export function PlanningPage() {
               serviceMode={serviceMode}
               selectedId={selectedId}
               onSelectTask={setSelectedId}
-              explain={{ weekStart, tasks, busyEvents, scheduled, breakMinutes, planStart }}
+              explain={{ weekStart, tasks, busyEvents: plannedBusy, scheduled, breakMinutes, planStart }}
               lockedIds={lockedIds}
               onToggleLock={(id) => (lockedIds.has(id) ? unlockTask(id) : lockTask(id))}
               onDone={(id) => setTaskDone(id, true)}
