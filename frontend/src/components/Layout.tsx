@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { CalendarIcon, ClockIcon, GridIcon, ListIcon, SparkIcon } from "./icons";
+import { CalendarIcon, ClockIcon, GridIcon, ListIcon, SparkIcon, SunIcon } from "./icons";
 import { cn } from "../lib/utils";
 import { addDays, formatShort } from "../lib/dates";
 import { usePlannerStore } from "../store/plannerStore";
@@ -8,6 +8,7 @@ import { MODE_LABELS } from "../types/task";
 
 const navItems = [
   { to: "/", label: "Overview", icon: GridIcon },
+  { to: "/today", label: "Today", icon: SunIcon },
   { to: "/tasks", label: "Tasks", icon: ListIcon },
   { to: "/plan", label: "Planning", icon: CalendarIcon },
   { to: "/history", label: "History", icon: ClockIcon },

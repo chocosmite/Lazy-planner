@@ -43,6 +43,8 @@ export interface Task {
   fixed_start?: string;
   /** Already done: left out of the next plan and no longer blocks its dependants. */
   done?: boolean;
+  /** Minutes it really took (set when marking done); the plan used duration_minutes. */
+  actual_minutes?: number;
 }
 
 export interface BusyEvent {

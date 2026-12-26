@@ -73,6 +73,10 @@ interface PlannerState {
   lockTask: (id: string) => void;
   unlockTask: (id: string) => void;
   setTaskDone: (id: string, done: boolean) => void;
+  /** Marks a task done and records the minutes it really took, keeping the plan on screen. */
+  completeTask: (id: string, actualMinutes?: number) => void;
+  reopenTask: (id: string) => void;
+  setActualMinutes: (id: string, minutes: number) => void;
   clearResult: () => void;
   generateSchedule: () => Promise<void>;
 }
@@ -273,6 +277,19 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, fixed_start: undefined } : t)) })),
   setTaskDone: (id, done) =>
     set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, done, fixed_start: done ? undefined : t.fixed_start } : t)), result: null })),
+
+  completeTask: (id, actualMinutes) =>
+    set((state) => ({
+      tasks: state.tasks.map((t) =>
+        t.id === id ? { ...t, done: true, fixed_start: undefined, actual_minutes: actualMinutes ?? t.actual_minutes ?? t.duration_minutes } : t,
+      ),
+    })),
+  reopenTask: (id) =>
+    set((state) => ({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: false, actual_minutes: undefined } : t)) })),
+  setActualMinutes: (id, minutes) =>
+    set((state) => ({
+      tasks: state.tasks.map((t) => (t.id === id ? { ...t, actual_minutes: Math.max(1, Math.min(1440, Math.round(minutes))) } : t)),
+    })),
 
   addBusyEvent: (event) =>
     set((state) => ({ busyEvents: [...state.busyEvents, event], result: null })),

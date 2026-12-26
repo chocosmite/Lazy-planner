@@ -309,3 +309,31 @@ test("history: newest first, capped, skips corrupt entries, survives a full quot
   const better = { ...many[1], result: { ...many[1].result, score: many[1].result.score + 5 } };
   assert.equal(compareSnapshots(better, many[1]).score, 5);
 });
+
+// ---- today view -------------------------------------------------------------------------------------------------------
+import { groupToday, timeStats, replanStamp } from "../frontend/src/lib/today.ts";
+
+test("today view groups tasks, tracks actual time and picks a re-plan moment", () => {
+  const sched = (id: string, start: string, end: string) => ({ id, title: id, start, end, priority: 3, mandatory: false, score: 1 }) as any;
+  const tasks = [mk("old", 60, 3), mk("early", 30, 3, { done: true, actual_minutes: 45 }), mk("later", 60, 3), mk("tomorrow", 60, 3)];
+  const now = new Date(2026, 11, 28, 12, 7); // Mon 28 Dec 12:07
+  const list = [
+    sched("old", "2026-12-27T09:00", "2026-12-27T10:00"), // yesterday, not done -> behind
+    sched("early", "2026-12-28T08:00", "2026-12-28T08:30"), // today, done
+    sched("later", "2026-12-28T15:00", "2026-12-28T16:00"), // today, upcoming
+    sched("tomorrow", "2026-12-29T09:00", "2026-12-29T10:00"),
+  ];
+  const g = groupToday(list, tasks, now);
+  assert.deepEqual(g.behind.map((s) => s.id), ["old"]);
+  assert.deepEqual(g.today.map((s) => s.id), ["early", "later"]);
+  assert.equal(g.next, null, "today has tasks, so no 'coming up' block");
+
+  const stats = timeStats(g.today, tasks);
+  assert.deepEqual([stats.done, stats.total, stats.plannedMinutes, stats.actualMinutes], [1, 2, 30, 45]);
+
+  const empty = groupToday([sched("tomorrow", "2026-12-29T09:00", "2026-12-29T10:00")], tasks, now);
+  assert.equal(empty.next?.date, "2026-12-29");
+
+  assert.equal(replanStamp(now, "2026-12-27"), "2026-12-28T12:10");
+  assert.equal(replanStamp(new Date(2026, 11, 20, 9, 0), "2026-12-27"), null, "before the window: plan the whole window");
+});
