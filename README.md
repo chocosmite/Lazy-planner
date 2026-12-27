@@ -1,5 +1,3 @@
-**Tiếng Việt** · [English](README.en.md)
-
 # Lazy Planner
 
 Lazy Planner lập kế hoạch cho cả tuần của bạn. Bạn liệt kê các việc muốn làm, những khoảng thời gian bận và khoảng nghỉ
@@ -10,8 +8,6 @@ sao cho điểm của kế hoạch cao nhất mà không vi phạm bất kỳ qu
 - **Backend:** dịch vụ Express + TypeScript nhỏ, chạy solver và trả về JSON của nó.
 - **Frontend:** ứng dụng React gồm soạn thảo công việc, biểu đồ Gantt, theo dõi hằng ngày, lịch sử kế hoạch, các bộ công
   việc đã lưu và những kịch bản kiểm thử dựng sẵn.
-
-Đặc tả sản phẩm đầy đủ (tiếng Việt) nằm ở [AGENTS.md](AGENTS.md).
 
 ## Tính năng
 
