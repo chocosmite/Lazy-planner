@@ -1,0 +1,907 @@
+{
+ "limitMs": 5000,
+ "workers": 8,
+ "seeds": 6,
+ "records": [
+  {
+   "objective": "score",
+   "tasks": 20,
+   "seed": 1,
+   "ours": 167.6,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 167.60020016784554,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 167.6002
+  },
+  {
+   "objective": "score",
+   "tasks": 20,
+   "seed": 2,
+   "ours": 176.1,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 176.096583696035,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 176.0966
+  },
+  {
+   "objective": "score",
+   "tasks": 20,
+   "seed": 3,
+   "ours": 137.16,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 137.1616688799282,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 137.1616
+  },
+  {
+   "objective": "score",
+   "tasks": 20,
+   "seed": 4,
+   "ours": 177.69,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 177.68914301586094,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 177.689
+  },
+  {
+   "objective": "score",
+   "tasks": 20,
+   "seed": 5,
+   "ours": 178.55,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 175.46940614789924,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 178.5515
+  },
+  {
+   "objective": "score",
+   "tasks": 20,
+   "seed": 6,
+   "ours": 169.5,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 169.50449547484456,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 169.5045
+  },
+  {
+   "objective": "score",
+   "tasks": 30,
+   "seed": 1,
+   "ours": 201.08,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 196.66101950538493,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 206.1479
+  },
+  {
+   "objective": "score",
+   "tasks": 30,
+   "seed": 2,
+   "ours": 234.05,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 231.21443085232613,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 239.1517
+  },
+  {
+   "objective": "score",
+   "tasks": 30,
+   "seed": 3,
+   "ours": 222.81,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 222.56500161942571,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 225.6428
+  },
+  {
+   "objective": "score",
+   "tasks": 30,
+   "seed": 4,
+   "ours": 227.26,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 227.2622410405893,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 234.9257
+  },
+  {
+   "objective": "score",
+   "tasks": 30,
+   "seed": 5,
+   "ours": 233.31,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 233.30894270011026,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 239.0758
+  },
+  {
+   "objective": "score",
+   "tasks": 30,
+   "seed": 6,
+   "ours": 200.86,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 200.86364416621205,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 204.1041
+  },
+  {
+   "objective": "score",
+   "tasks": 45,
+   "seed": 1,
+   "ours": 270.33,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 260.4214557829478,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 283.3155
+  },
+  {
+   "objective": "score",
+   "tasks": 45,
+   "seed": 2,
+   "ours": 280.72,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 277.1122298263755,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 290.7008
+  },
+  {
+   "objective": "score",
+   "tasks": 45,
+   "seed": 3,
+   "ours": 299.11,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 275.7118997474265,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 308.013
+  },
+  {
+   "objective": "score",
+   "tasks": 45,
+   "seed": 4,
+   "ours": 311.85,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 297.3041812912859,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 324.394
+  },
+  {
+   "objective": "score",
+   "tasks": 45,
+   "seed": 5,
+   "ours": 301.27,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 291.1953273437837,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 310.2336
+  },
+  {
+   "objective": "score",
+   "tasks": 45,
+   "seed": 6,
+   "ours": 308.71,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 312.242204614473,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 324.7842
+  },
+  {
+   "objective": "score",
+   "tasks": 60,
+   "seed": 1,
+   "ours": 303.37,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 282.216710900076,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 312.2631
+  },
+  {
+   "objective": "score",
+   "tasks": 60,
+   "seed": 2,
+   "ours": 351.41,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 321.15820699629853,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 367.4036
+  },
+  {
+   "objective": "score",
+   "tasks": 60,
+   "seed": 3,
+   "ours": 321.67,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 306.1193305322799,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 336.5702
+  },
+  {
+   "objective": "score",
+   "tasks": 60,
+   "seed": 4,
+   "ours": 292.55,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 255.30578001180282,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 308.0629
+  },
+  {
+   "objective": "score",
+   "tasks": 60,
+   "seed": 5,
+   "ours": 308.02,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 281.7576663380655,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 330.1007
+  },
+  {
+   "objective": "score",
+   "tasks": 60,
+   "seed": 6,
+   "ours": 312.26,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 278.5011414406181,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 329.7523
+  },
+  {
+   "objective": "score",
+   "tasks": 80,
+   "seed": 1,
+   "ours": 341.77,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 303.9108615208848,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 367.4437
+  },
+  {
+   "objective": "score",
+   "tasks": 80,
+   "seed": 2,
+   "ours": 343.35,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 290.0924679991907,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 362.0721
+  },
+  {
+   "objective": "score",
+   "tasks": 80,
+   "seed": 3,
+   "ours": 325.88,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 267.99043050472426,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 345.8019
+  },
+  {
+   "objective": "score",
+   "tasks": 80,
+   "seed": 4,
+   "ours": 370.81,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 296.700453133048,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 395.3381
+  },
+  {
+   "objective": "score",
+   "tasks": 80,
+   "seed": 5,
+   "ours": 388.42,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 349.4741806534871,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 424.6989
+  },
+  {
+   "objective": "score",
+   "tasks": 80,
+   "seed": 6,
+   "ours": 362,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 332.92217406621825,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 390.0966
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 20,
+   "seed": 1,
+   "ours": 167.6,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 167.60020016784554,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 167.6002
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 20,
+   "seed": 2,
+   "ours": 176.1,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 176.096583696035,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 176.0966
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 20,
+   "seed": 3,
+   "ours": 137.16,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 137.1616688799282,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 137.1616
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 20,
+   "seed": 4,
+   "ours": 177.69,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 177.68914301586094,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 177.689
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 20,
+   "seed": 5,
+   "ours": 178.55,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 175.46940614789926,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 178.5515
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 20,
+   "seed": 6,
+   "ours": 169.5,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 169.50449547484456,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 169.5045
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 30,
+   "seed": 1,
+   "ours": 201.08,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 201.07678467402462,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 206.1479
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 30,
+   "seed": 2,
+   "ours": 234.05,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 229.11375432112277,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 239.1517
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 30,
+   "seed": 3,
+   "ours": 222.83,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 222.29049044703766,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 225.6428
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 30,
+   "seed": 4,
+   "ours": 227.26,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 225.0820329431593,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 234.948
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 30,
+   "seed": 5,
+   "ours": 233.31,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 232.7511079642107,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 239.1871
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 30,
+   "seed": 6,
+   "ours": 200.86,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 197.36364416621205,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 205.4935
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 45,
+   "seed": 1,
+   "ours": 275.15,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 268.23444025895503,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 283.4448
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 45,
+   "seed": 2,
+   "ours": 280.72,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 265.35535117941424,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 290.7008
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 45,
+   "seed": 3,
+   "ours": 296.21,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 286.4378030631427,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 309.0262
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 45,
+   "seed": 4,
+   "ours": 313.5,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 305.9426277590277,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 324.394
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 45,
+   "seed": 5,
+   "ours": 302.06,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 278.8013929491163,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 311.399
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 45,
+   "seed": 6,
+   "ours": 310.94,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 306.3015271660096,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 326.4924
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 60,
+   "seed": 1,
+   "ours": 300.55,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 292.3484439417317,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 312.2631
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 60,
+   "seed": 2,
+   "ours": 323.48,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 327.8962102125547,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 367.8677
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 60,
+   "seed": 3,
+   "ours": 321.24,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 316.83069313078994,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 336.848
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 60,
+   "seed": 4,
+   "ours": 292.08,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 267.1964749808048,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 308.0407
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 60,
+   "seed": 5,
+   "ours": 307.6,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 288.1341285464469,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 330.1007
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 60,
+   "seed": 6,
+   "ours": 311.47,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 292.5516959213104,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 330.0953
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 80,
+   "seed": 1,
+   "ours": 346,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 317.35091644742465,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 367.4437
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 80,
+   "seed": 2,
+   "ours": 344.09,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 320.03831694101905,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 362.0721
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 80,
+   "seed": 3,
+   "ours": 328.07,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 300.6207288211726,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 346.406
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 80,
+   "seed": 4,
+   "ours": 375.19,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 352.56383237937,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 396.0341
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 80,
+   "seed": 5,
+   "ours": 411.27,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 382.73542652342735,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 434.6645
+  },
+  {
+   "objective": "min_cost",
+   "tasks": 80,
+   "seed": 6,
+   "ours": 364.52,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 335.0738467433133,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 390.8024
+  },
+  {
+   "objective": "fastest",
+   "tasks": 20,
+   "seed": 1,
+   "ours": 94.22,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 94.22319749416636,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 94.135
+  },
+  {
+   "objective": "fastest",
+   "tasks": 20,
+   "seed": 2,
+   "ours": 129.68,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 129.68056053595197,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 129.6366
+  },
+  {
+   "objective": "fastest",
+   "tasks": 20,
+   "seed": 3,
+   "ours": 78.2,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 78.2005819390038,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 115.1968
+  },
+  {
+   "objective": "fastest",
+   "tasks": 20,
+   "seed": 4,
+   "ours": 94.91,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 94.90683019696125,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 159.8332
+  },
+  {
+   "objective": "fastest",
+   "tasks": 20,
+   "seed": 5,
+   "ours": 80.86,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 80.85638690090663,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 144.0376
+  },
+  {
+   "objective": "fastest",
+   "tasks": 20,
+   "seed": 6,
+   "ours": 102.72,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 102.71586612276658,
+   "cpsatStatus": "OPTIMAL",
+   "bound": 102.6297
+  },
+  {
+   "objective": "fastest",
+   "tasks": 30,
+   "seed": 1,
+   "ours": 121.25,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 113.56017602921798,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 199.9632
+  },
+  {
+   "objective": "fastest",
+   "tasks": 30,
+   "seed": 2,
+   "ours": 171.54,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 154.56364551043856,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 239.3849
+  },
+  {
+   "objective": "fastest",
+   "tasks": 30,
+   "seed": 3,
+   "ours": 140.23,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 139.73141107412354,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 208.2725
+  },
+  {
+   "objective": "fastest",
+   "tasks": 30,
+   "seed": 4,
+   "ours": 122.29,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 117.91322657202063,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 230.3061
+  },
+  {
+   "objective": "fastest",
+   "tasks": 30,
+   "seed": 5,
+   "ours": 172.6,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 172.43453724075056,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 230.095
+  },
+  {
+   "objective": "fastest",
+   "tasks": 30,
+   "seed": 6,
+   "ours": 113.54,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 114.47187190132665,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 188.4317
+  },
+  {
+   "objective": "fastest",
+   "tasks": 45,
+   "seed": 1,
+   "ours": 188.04,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 174.90816701014387,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 286.0299
+  },
+  {
+   "objective": "fastest",
+   "tasks": 45,
+   "seed": 2,
+   "ours": 215.64,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 170.96809468903336,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 292.2637
+  },
+  {
+   "objective": "fastest",
+   "tasks": 45,
+   "seed": 3,
+   "ours": 200.52,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 164.7402691502707,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 322.307
+  },
+  {
+   "objective": "fastest",
+   "tasks": 45,
+   "seed": 4,
+   "ours": 234.73,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 181.09192488197286,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 329.0653
+  },
+  {
+   "objective": "fastest",
+   "tasks": 45,
+   "seed": 5,
+   "ours": 202.98,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 173.30738838287783,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 307.0108
+  },
+  {
+   "objective": "fastest",
+   "tasks": 45,
+   "seed": 6,
+   "ours": 264.1,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 202.6283437109806,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 342.0471
+  },
+  {
+   "objective": "fastest",
+   "tasks": 60,
+   "seed": 1,
+   "ours": 228.47,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 171.13034839881396,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 308.9096
+  },
+  {
+   "objective": "fastest",
+   "tasks": 60,
+   "seed": 2,
+   "ours": 255.49,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 192.98924170193516,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 365.0033
+  },
+  {
+   "objective": "fastest",
+   "tasks": 60,
+   "seed": 3,
+   "ours": 255.35,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 173.0673570703395,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 341.1742
+  },
+  {
+   "objective": "fastest",
+   "tasks": 60,
+   "seed": 4,
+   "ours": 245.89,
+   "oursStatus": "OPTIMAL",
+   "cpsat": 164.76950675376136,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 321.7977
+  },
+  {
+   "objective": "fastest",
+   "tasks": 60,
+   "seed": 5,
+   "ours": 244.97,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 165.1787982244095,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 328.3712
+  },
+  {
+   "objective": "fastest",
+   "tasks": 60,
+   "seed": 6,
+   "ours": 256.37,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 186.8873360081001,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 350.1377
+  },
+  {
+   "objective": "fastest",
+   "tasks": 80,
+   "seed": 1,
+   "ours": 249.2,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 148.94376169693126,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 374.7104
+  },
+  {
+   "objective": "fastest",
+   "tasks": 80,
+   "seed": 2,
+   "ours": 264.1,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 175.72365487013573,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 361.5079
+  },
+  {
+   "objective": "fastest",
+   "tasks": 80,
+   "seed": 3,
+   "ours": 254.03,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 166.61910251117428,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 349.6957
+  },
+  {
+   "objective": "fastest",
+   "tasks": 80,
+   "seed": 4,
+   "ours": 315.53,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 234.16221003662088,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 404.3342
+  },
+  {
+   "objective": "fastest",
+   "tasks": 80,
+   "seed": 5,
+   "ours": 348.8,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 243.5413108857901,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 456.9339
+  },
+  {
+   "objective": "fastest",
+   "tasks": 80,
+   "seed": 6,
+   "ours": 268.65,
+   "oursStatus": "FEASIBLE",
+   "cpsat": 179.2601057882568,
+   "cpsatStatus": "FEASIBLE",
+   "bound": 395.0457
+  }
+ ]
+}

@@ -433,7 +433,6 @@ export function GanttChart({
         <Legend color="bg-amber-50 border-amber-300" label="Priority 2" />
         <Legend color="bg-slate-100 border-slate-300" label="Priority 1" />
         <Legend color="bg-slate-200 border-slate-300" label="Busy" dashed />
-        <Legend color="bg-emerald-400 border-emerald-400" label="Rest between your tasks" />
         <Legend color="bg-white border-emerald-500" label="Hired human" />
         <Legend color="bg-white border-sky-500" label="Hired bot" dashed />
         <span className="ml-auto">Minimum gap between your tasks: {breakMinutes} min. Select a task to see its dependencies.</span>
